@@ -41,19 +41,22 @@ async function connect(){try{const[db,user]=await Promise.all([claude.use('db'),
   if(ch){persist();look();if(!ov)draw()}},()=>{sync='Not synced, saved on this device'})}catch{}}
 
 // ---------- look: one header colour + one accent; every other tint is mixed from them
-const LOOKS={plum:['Plum','#4a1237','#b01657'],ocean:['Ocean','#0b3a5b','#0a6fb0'],forest:['Forest','#17402a','#23784a'],berry:['Berry','#7a1030','#c21d4b'],orange:['Orange','#8a3508','#c04a08'],violet:['Violet','#35206e','#6b3fd1'],teal:['Teal','#0b4648','#0b7a7c'],graphite:['Graphite','#26282c','#4b5058']};
+// linen, navy and amber are one fixed palette: 60 % linen, 30 % navy, 10 % amber
+const LINEN={'--bg':['#f2ece4','#0c1528'],'--soft':['#e5ded5','#1b2a49'],'--line':['#d7d1ca','#2c3b5c'],'--acc':['#ffb020','#ffb020'],'--on':['#13203b','#13203b'],'--txt':['#13203b','#ffb020'],'--ink':['#13203b','#f2ece4'],'--dim':['#4d566a','#b9b6b4'],'--band':['#13203b','#13203b'],'--bok':['#13203b','#d7d1ca'],'--bov':['#ffb020','#ffb020'],'--blo':['#ffb020','#ffb020']};
+const LOOKS={linen:['Linen','#13203b','#ffb020'],plum:['Plum','#4a1237','#b01657'],ocean:['Ocean','#0b3a5b','#0a6fb0'],forest:['Forest','#17402a','#23784a'],berry:['Berry','#7a1030','#c21d4b'],orange:['Orange','#8a3508','#c04a08'],violet:['Violet','#35206e','#6b3fd1'],teal:['Teal','#0b4648','#0b7a7c'],graphite:['Graphite','#26282c','#4b5058']};
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),hex=a=>'#'+a.map(x=>pad(Math.round(x).toString(16))).join('');
 const lum=h=>{const[a,b,c]=rgb(h).map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*a+.7152*b+.0722*c};
 const con=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
 const mix=(a,b,p)=>{const x=rgb(a),y=rgb(b);return hex(x.map((v,i)=>v+(y[i]-v)*p))};
 const until=(c,to,bg,min)=>{let o=c;for(let p=0;p<=1&&con(o,bg)<min;p+=.05)o=mix(c,to,p);return o}; // keeps any colour readable
-const getLook=()=>({c:'plum',mode:'auto',head:'solid',...S.look});
-function look(l=getLook()){const[,b,a]=l.c[0]==='#'?[0,l.c,l.c]:LOOKS[l.c]||LOOKS.plum,st=document.documentElement.style,D=mix('#0e0e10',b,.18),ld=(x,y)=>`light-dark(${x},${y})`,soft=mix('#ffffff',a,.07),softD=mix(D,'#ffffff',.08);
+const getLook=()=>{const l={c:'linen',mode:'auto',head:'solid',...S.look};return l.r?l:{...l,c:'linen'}};
+function look(l=getLook()){const[,b,a]=l.c[0]==='#'?[0,l.c,l.c]:LOOKS[l.c]||LOOKS.linen,st=document.documentElement.style,D=mix('#0e0e10',b,.18),ld=(x,y)=>`light-dark(${x},${y})`,soft=mix('#ffffff',a,.07),softD=mix(D,'#ffffff',.08);
  const band=until(b,'#000000','#ffffff',7),al=until(a,'#000000',soft,4.6),ad=until(a,'#ffffff',softD,5),plain=l.head==='plain';
- const v={'--bg':ld('#ffffff',D),'--soft':ld(soft,softD),'--line':ld(mix('#ffffff',a,.16),mix(D,'#ffffff',.17)),'--acc':ld(al,ad),'--on':ld('#ffffff',mix('#000000',b,.3)),'--ink':ld(mix('#1a1a1c',b,.2),'#f5f0f3'),'--dim':ld('#62595f','#b9b0b6'),
+ const v={'--txt':ld(al,ad),'--bok':ld('#3b7d36','#8fce7f'),'--bov':ld('#a06100','#f2b84b'),'--blo':ld('#c5371f','#ff8a73'),'--bg':ld('#ffffff',D),'--soft':ld(soft,softD),'--line':ld(mix('#ffffff',a,.16),mix(D,'#ffffff',.17)),'--acc':ld(al,ad),'--on':ld('#ffffff',mix('#000000',b,.3)),'--ink':ld(mix('#1a1a1c',b,.2),'#f5f0f3'),'--dim':ld('#62595f','#b9b0b6'),
   '--band':plain?'var(--bg)':ld(band,mix(band,'#000000',.2)),'--bt':plain?'var(--ink)':'#fff','--bl':plain?'var(--line)':'transparent','--bb':plain?'var(--line)':'#ffffff2e','--m1':plain?ld('#c9305f','#ff94b8'):'#ff94b8','--m2':plain?ld('#b87a00','#ffd05c'):'#ffd05c','--m3':plain?ld('#5d8a1f','#bfe07f'):'#bfe07f'};
- for(const k in v)st.setProperty(k,v[k]);const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=plain?(l.mode==='dark'?D:'#ffffff'):band;st.colorScheme=l.mode==='auto'?'':l.mode}
-const setLook=x=>{put('look',{...getLook(),...x});look();const y=scrollY;draw();scrollTo(0,y)};
+ const ln=l.c==='linen';if(ln){for(const k in LINEN)v[k]=ld(...LINEN[k]);if(plain){v['--band']='var(--bg)';v['--m1']=v['--m2']=v['--m3']='#ffb020'}else{v['--m1']='#ffb020';v['--m2']='#f2ece4';v['--m3']='#d7d1ca'}}
+ for(const k in v)st.setProperty(k,v[k]);const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=plain?(l.mode==='dark'?(ln?'#0c1528':D):ln?'#f2ece4':'#ffffff'):ln?'#13203b':band;st.colorScheme=l.mode==='auto'?'':l.mode}
+const setLook=x=>{put('look',{...getLook(),...x,r:1});look();const y=scrollY;draw();scrollTo(0,y)};
 function lookUI(){const l=getLook(),cu=l.c[0]==='#',ch=(k,o)=>`<div class="chips">${o.map(([v,t])=>btn('look',t,'',`data-k="${k}" data-x="${v}" aria-pressed="${l[k]===v}"`)).join('')}</div>`;
  return`<section><h2>Appearance</h2><div class="sw">${Object.entries(LOOKS).map(([k,[n,b,a]])=>btn('look',`<i style="--x:${b};--y:${a}"></i>${n}`,'',`data-k="c" data-x="${k}" aria-pressed="${l.c===k}"`)).join('')}<label aria-pressed="${cu}"><i style="${cu?`background:${l.c}`:'background:conic-gradient(red,#fc0,#0b0,#0cf,#30f,#f0c,red)'}"></i>My colour<input type="color" id="mycol" aria-label="My colour" value="${cu?l.c:'#b01657'}"></label></div>
  <h3 style="padding-top:16px">Background</h3>${ch('mode',[['auto','Automatic'],['light','Light'],['dark','Dark']])}<h3>Header</h3>${ch('head',[['solid','In colour'],['plain','Plain']])}</section>`}
@@ -89,7 +92,7 @@ const facts=(v,g)=>`<div class="fact n">${[['kcal','kcal'],['prot','protein'],['
 const dayName=d=>d===today()?'Today':d===shift(today(),-1)?'Yesterday':new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const bar=(p,c)=>`<span class="bar" style="${c?'--c:'+c:''}"><i style="width:${Math.max(0,Math.min(100,p||0))}%"></i></span>`;
 const btn=(a,l,c='',x='')=>`<button type="button" class="${c}" data-a="${a}" ${x}>${l}</button>`;
-function nrow(k,x,cov){const p=prof(),T=targets(p),L=limits(p),t=T[k]??L[k],n=ND[k],pc=t?x/t*100:null,c=L[k]?(pc>105?'var(--over)':'var(--ok)'):pc>=90?'var(--ok)':pc>=50?'var(--over)':'var(--low)';
+function nrow(k,x,cov){const p=prof(),T=targets(p),L=limits(p),t=T[k]??L[k],n=ND[k],pc=t?x/t*100:null,c=L[k]?(pc>105?'var(--bov)':'var(--bok)'):pc>=90?'var(--bok)':pc>=50?'var(--bov)':'var(--blo)';
  return`<button type="button" class="nu" data-a="nut" data-k="${k}"><span class="n sm">${cov<.75?'≥ ':''}${nf(k,x)}${t?' / '+(L[k]?'max ':'')+nf(k,t):''} ${n[2]}${pc!=null?` · <strong>${fmt(pc)}%</strong>`:''}</span><b>${n[1]}</b>${pc!=null?bar(pc,c):''}</button>`}
 function head(){return`<div class="top"><div class="w"><header>${btn('close','Close','txt')}<h2>${esc(ov.title||'')}</h2></header>`}
 const ICON={diary:'<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>',report:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',add:'<path d="M12 4v16M4 12h16"/>',foods:'<path d="M12 8c-2-3-7-2-7 4 0 5 4 9 7 7 3 2 7-2 7-7 0-6-5-7-7-4zM12 8c0-3 1-4 3-5"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>'};
@@ -101,7 +104,7 @@ function draw(){if(!prof()&&view!=='foods')view='profile';
 function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein','var(--m1,#ff94b8)'],['carb','Carbs','var(--m2,#ffd05c)'],['fat','Fat','var(--m3,#bfe07f)']],left=p.kcal-t.s.kcal,r=date===today()?review(7):null;
  return`<div class="band"><div class="w"><div class="dn">${btn('prev','‹','ar','aria-label="Previous day"')}${btn('now',dayName(date))}${btn('next','›','ar',`aria-label="Next day" ${date>=today()?'disabled style="opacity:.3"':''}`)}</div>
  <div class="sum"><div><div class="big n">${fmt(t.s.kcal)}</div><p class="sm n">of ${fmt(p.kcal)} kcal<br>${fmt(Math.abs(left))} ${left<0?'over':'left'}</p></div><div class="mac n">${m.map(([k,l,c])=>`<div><span>${fmt(t.s[k])} / ${fmt(p[k])} g</span>${l}${bar(t.s[k]/p[k]*100,c)}</div>`).join('')}</div></div></div></div>
- ${r&&r.low.length?`<button type="button" class="lowb" data-a="go" data-v="report"><div class="w"><strong style="color:var(--low)">Low lately</strong> <span>${r.low.filter(o=>o.k!=='kcal').slice(0,4).map(o=>ND[o.k][1]+' '+fmt(o.pct)+'%').join(' · ')}</span></div></button>`:''}
+ ${r&&r.low.length?`<button type="button" class="lowb" data-a="go" data-v="report"><div class="w"><strong style="color:var(--txt)">Low lately</strong> <span>${r.low.filter(o=>o.k!=='kcal').slice(0,4).map(o=>ND[o.k][1]+' '+fmt(o.pct)+'%').join(' · ')}</span></div></button>`:''}
  <main class="w">${MEALS.map((n,i)=>{const it=d.items.filter(x=>x.m===i),e=total(it).e;return`<section><div class="hd"><h2>${n}</h2><span><span class="n dim">${it.length?fmt(e)+' kcal':''}</span>${btn('add','Add','txt',`data-m="${i}"`)}</span></div>
  ${it.map(x=>{const f=food(x.f);return`<button type="button" class="row" data-a="edit" data-i="${esc(x.i)}"><span>${esc(f?f[1]:x.n)}<small class="n">${fmt(x.g,1)} g</small></span><span class="n">${f?fmt((f[3][0]||0)*x.g/100):'–'}</span></button>`}).join('')}
  <div class="acts sm">${it.length?btn('recipe','Save as recipe','txt',`data-m="${i}"`):day(shift(date,-1)).items.some(x=>x.m===i)?btn('copy','Copy from the day before','txt',`data-m="${i}"`):''}</div></section>`}).join('')}
@@ -111,16 +114,16 @@ function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein
 // ---------- report
 function report(){const r=review(range),T=range;
  const line=o=>{const n=ND[o.k],L=limits(prof())[o.k];return`<button type="button" class="nu" data-a="nut" data-k="${o.k}"><span class="n"><strong>${fmt(o.pct)}%</strong></span><b>${n[1]}</b>${bar(o.pct,o.c)}<small class="dim sm n">${o.txt||`${nf(o.k,o.x)} of ${L?'max ':''}${nf(o.k,o.t)} ${n[2]} a day`}</small></button>`};
- const gap=o=>({...o,c:o.pct<60?'var(--low)':'var(--over)',txt:`Add about ${nf(o.k,o.t-o.x)} ${ND[o.k][2]} a day · now ${nf(o.k,o.x)} of ${nf(o.k,o.t)}`});
+ const gap=o=>({...o,c:o.pct<60?'var(--blo)':'var(--bov)',txt:`Add about ${nf(o.k,o.t-o.x)} ${ND[o.k][2]} a day · now ${nf(o.k,o.x)} of ${nf(o.k,o.t)}`});
  const n=r?r.low.length:0;
  return`<div class="band"><div class="w"><h1>${!r?'What to top up':n?`${n} nutrient${n>1?'s':''} to top up`:'Nothing to top up'}</h1><p>${r?`Average of ${r.n} logged day${r.n>1?'s':''} in the last ${T}`:'Your averages appear here after the first full day.'}</p></div></div>
  <main class="w"><div class="chips">${[7,30].map(x=>btn('range',x+' days','',`data-n="${x}" aria-pressed="${x===range}"`)).join('')}</div>
  ${!r?`<section><h2>No full days yet</h2><p class="dim">Log everything you eat in a day. A past day counts by itself once it has at least half of your calories; for today, turn on “Use this day in averages” in the diary.</p></section>`:`
  ${r.n<3?`<p class="dim">Early estimate. After 3 or more full days it becomes reliable.</p>`:''}
  ${n?`<section><h2>Low</h2>${r.low.map(o=>line(gap(o))).join('')}</section>`:''}
- ${r.high.length?`<section><h2>Too much</h2>${r.high.map(o=>line({...o,c:'var(--over)',txt:o.ul?`Above the safe upper level of ${fmt(o.ul)} ${ND[o.k][2]} a day`:0})).join('')}</section>`:''}
+ ${r.high.length?`<section><h2>Too much</h2>${r.high.map(o=>line({...o,c:'var(--bov)',txt:o.ul?`Above the safe upper level of ${fmt(o.ul)} ${ND[o.k][2]} a day`:0})).join('')}</section>`:''}
  ${r.unk.length?`<section><h2>Not enough data</h2><p class="dim sm">Many of your foods have no value for these, so the real intake is higher than shown.</p>${r.unk.map(o=>line({...o,c:'var(--dim)'})).join('')}</section>`:''}
- <section><h2>Enough</h2>${r.ok.map(o=>line({...o,c:'var(--ok)'})).join('')||'<p class="dim">None yet.</p>'}</section>
+ <section><h2>Enough</h2>${r.ok.map(o=>line({...o,c:'var(--bok)'})).join('')||'<p class="dim">None yet.</p>'}</section>
  <p class="dim sm" style="padding-top:20px">An estimate from food, not a diagnosis. A blood test shows a real deficiency. Vitamin D also comes from sunlight. Iodine and biotin are not tracked: the food data has no values for them.</p>`}</main>`}
 
 // ---------- foods + profile
@@ -142,7 +145,7 @@ function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inp
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
  ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
- <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--acc)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
+ <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
 
 // ---------- barcode scanner: camera -> code -> own foods, then Open Food Facts
 let cam=null,zx=null;
