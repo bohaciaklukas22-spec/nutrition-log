@@ -313,5 +313,14 @@ async function start(h={}){try{const r=await fetch('foods.json');if(!r.ok)throw 
 if(window.claude?.hot?.ready)window.claude.hot.ready(d=>start(d||{}));else start(window.claude?.hot?.data||{});
 }
 
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+// Updates: look for a new version at every opening and switch to it once nobody is typing or has a screen open.
+if('serviceWorker'in navigator){
+  let had=!!navigator.serviceWorker.controller,ready=false,reg=null;
+  const busy=()=>!document.getElementById('ov').hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
+  const swap=()=>{if(ready&&!busy()){ready=false;location.reload()}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}ready=true;swap()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r;r.update().catch(()=>{})}).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg?.update().catch(()=>{})});
+  setInterval(swap,2000);
+}
 navigator.storage?.persist?.();
