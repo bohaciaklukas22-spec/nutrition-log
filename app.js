@@ -204,17 +204,18 @@ function fromOFF(p){const n=p.nutriments||{},g=k=>{const x=n[k+'_100g'];if(x==nu
  return{n:(nm.trim()+(br&&!norm(nm).includes(norm(br))?' ('+br+')':'')).slice(0,120).trim(),g:q>0&&q<=2000?q:100,v}}
 // search by name, only on a tap: Open Food Facts allows 10 searches a minute and none while typing
 let ofs=null;const FLD='code,product_name,product_name_sk,product_name_cs,product_name_en,brands,quantity,serving_quantity,nutriments';
-async function offFind(q,all){const get=async u=>{const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);try{const r=await fetch(u,{signal:ab.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(tm)}};
+async function offFind(q,all,page=1){const get=async u=>{const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);try{const r=await fetch(u,{signal:ab.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(tm)}};
  const plain=q.replace(/["\\():*?~^\[\]{}\/+!&|<>]/g,' ').replace(/\s+/g,' ').trim();let a;
- try{const j=await get('https://world.openfoodfacts.org/cgi/search.pl?action=process&search_simple=1&json=1&app_name=NutritionLog&page_size=40&fields='+FLD+(all?'':'&tagtype_0=countries&tag_contains_0=contains&tag_0=slovakia')+'&search_terms='+encodeURIComponent(plain));if(!Array.isArray(j.products))throw 0;a=j.products}
- catch{const j=await get('https://search.openfoodfacts.org/search?langs=sk,cs,en&page_size=40&fields='+FLD+'&q='+encodeURIComponent(plain+(all?'':' countries_tags:"en:slovakia"')));if(!Array.isArray(j.hits))throw 0;a=j.hits}
- const seen=new Set;return a.map(p=>({c:String(p.code||''),q:typeof p.quantity==='string'?p.quantity.slice(0,30):'',...fromOFF(p)})).filter(x=>x.n&&/^\d{8,14}$/.test(x.c)&&!seen.has(x.c)&&seen.add(x.c)).sort((x,y)=>(x.v[0]==null)-(y.v[0]==null))}
-async function offRun(q,all){const me=ofs={q,all,st:'load',r:[]};list(q);try{me.r=await offFind(q,all);me.st='ok'}catch{me.st='err'}if(ofs===me&&ov?.type==='search'&&$('s')?.value.trim()===q)list(q)}
+ try{const j=await get('https://world.openfoodfacts.org/cgi/search.pl?action=process&search_simple=1&json=1&app_name=NutritionLog&page_size=40&page='+page+'&fields='+FLD+(all?'':'&tagtype_0=countries&tag_contains_0=contains&tag_0=slovakia')+'&search_terms='+encodeURIComponent(plain));if(!Array.isArray(j.products))throw 0;a=j.products}
+ catch{const j=await get('https://search.openfoodfacts.org/search?langs=sk,cs,en&page_size=40&page='+page+'&fields='+FLD+'&q='+encodeURIComponent(plain+(all?'':' countries_tags:"en:slovakia"')));if(!Array.isArray(j.hits))throw 0;a=j.hits}
+ const seen=new Set,out=a.map(p=>({c:String(p.code||''),q:typeof p.quantity==='string'?p.quantity.slice(0,30):'',...fromOFF(p)})).filter(x=>x.n&&/^\d{8,14}$/.test(x.c)&&!seen.has(x.c)&&seen.add(x.c)).sort((x,y)=>(x.v[0]==null)-(y.v[0]==null));out.more=a.length>=40;return out}
+async function offRun(q,all){const me=ofs={q,all,st:'load',r:[]};list(q);try{me.r=await offFind(q,all);me.more=me.r.more;me.page=1;me.st='ok'}catch{me.st='err'}if(ofs===me&&ov?.type==='search'&&$('s')?.value.trim()===q)list(q)}
+async function offMore(){const me=ofs;if(me.busy)return;me.busy=true;me.fail=false;list(me.q);try{const r=await offFind(me.q,me.all,me.page+1),h=new Set(me.r.map(x=>x.c));me.r.push(...r.filter(x=>!h.has(x.c)));me.page++;me.more=r.more}catch{me.fail=true}me.busy=false;if(ofs===me&&ov?.type==='search'&&$('s')?.value.trim()===me.q)list(me.q)}
 function offUI(s){const q=s.trim();if(!SCAN||ov.vp||q.length<3)return'';const go=(l,all)=>btn('offGo',l,'txt',`data-all="${all?1:''}"`);if(ofs?.q!==q)return`<div class="acts" style="padding-top:12px">${go('Search Slovak products online')}</div>`;
  const h=`<section><h3 class="dim">${ofs.all?'Products from all countries':'Slovak products'}, Open Food Facts</h3>`;
  if(ofs.st==='load')return h+'<p role="status" style="padding:10px 0">Searching…</p></section>';
  if(ofs.st==='err')return h+`<p role="alert" style="padding:10px 0">No answer from Open Food Facts. Check the internet, or wait a minute and try again.</p><div class="acts">${go('Try again',ofs.all)}</div></section>`;
- return h+(ofs.r.map((x,i)=>`<button type="button" class="row" data-a="offPick" data-i="${i}"><span>${esc(x.n)}<small class="n">${x.v[0]==null?'No nutrition values, fill in from the label':`${fmt(x.v[0])} kcal · P ${fmt(x.v[1],1)} · C ${fmt(x.v[2],1)} · F ${fmt(x.v[3],1)} per 100 g`}${x.q?' · '+esc(x.q):''}</small></span></button>`).join('')||'<p style="padding:10px 0">No product found.</p>')+(ofs.all?'':`<div class="acts">${go('Search all countries',1)}</div>`)+'</section>'}
+ return h+(ofs.r.map((x,i)=>`<button type="button" class="row" data-a="offPick" data-i="${i}"><span>${esc(x.n)}<small class="n">${x.v[0]==null?'No nutrition values, fill in from the label':`${fmt(x.v[0])} kcal · P ${fmt(x.v[1],1)} · C ${fmt(x.v[2],1)} · F ${fmt(x.v[3],1)} per 100 g`}${x.q?' · '+esc(x.q):''}</small></span></button>`).join('')||'<p style="padding:10px 0">No product found.</p>')+(ofs.fail?'<p role="alert" style="padding:10px 0">No answer. Wait a minute and try again.</p>':'')+`<div class="acts">${ofs.more?btn('offMore',ofs.busy?'Loading…':'Show more','txt'):''}${ofs.all?'':go('Search all countries',1)}</div>`+'</section>'}
 async function lookup(c){stopCam();const o=ov,rc=o.rc,back=o.back,m=o.m,own=byCode(c);
  if(own){rc?addIng(rc,own):open({type:'amount',f:own,m:m??guess(),back});return}
  say('Looking up '+c+'…');const form=(pre,note)=>open({type:'form',bc:c,pre,note,m:m??guess(),rc,back:rc||back});
@@ -365,6 +366,7 @@ async function loadBig(){const b=$('ub');if(b)b.textContent='Loading…';try{con
 // ---------- actions
 const A={
  offGo(b){const q=$('s').value.trim();if(ofs?.st==='load'&&ofs.q===q)return;offRun(q,!!b.dataset.all)},
+ offMore,
  offPick(b){const x=ofs.r[b.dataset.i],own=byCode(x.c),rc=ov.rc,m=ov.m??guess();if(own){rc?addIng(rc,own):open({type:'amount',f:own,m,back:{type:'search',m}});return}
   open({type:'form',bc:x.c,pre:x,m,rc,back:rc||{type:'search',m},note:x.v.slice(0,4).every(y=>y!=null)?'Found in Open Food Facts. Compare the numbers with the label, then save.':'Found in Open Food Facts, but some values are missing. Fill them in from the label.'})},
  menu(){const d=$('drw');if(d.open)return;d.innerHTML=menuUI();d.showModal();d.focus();d.scrollTop=0},mx(){},
