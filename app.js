@@ -1,15 +1,15 @@
 {
 // ---------- nutrients: key, label, unit, group, decimals. Order of K matches the value arrays in foods.json / usda.json
-const K='kcal prot carb fat fib sug sat mono poly ala epa dha chol a ret b1 b2 b3 b5 b6 b12 fol choline c d e k ca fe mg p kal na zn cu mn se'.split(' ');
+const K='kcal prot carb fat fib sug sat mono poly ala epa dha chol a ret b1 b2 b3 b5 b6 b12 fol choline c d e k ca fe mg p kal na zn cu mn se la'.split(' ');
 const IX=Object.fromEntries(K.map((k,i)=>[k,i]));
-const NU=[['kcal','Energy','kcal','Macros',0],['prot','Protein','g','Macros',0],['carb','Carbs','g','Macros',0],['fat','Fat','g','Macros',0],['fib','Fibre','g','Macros',0],['sug','Sugars','g','Macros',0],['sat','Saturated fat','g','Macros',0],['ala','Omega-3 ALA','g','Macros',1],['n3','Omega-3 EPA + DHA','mg','Macros',0],
+const NU=[['kcal','Energy','kcal','Macros',0],['prot','Protein','g','Macros',0],['carb','Carbs','g','Macros',0],['fat','Fat','g','Macros',0],['fib','Fibre','g','Macros',0],['sug','Sugars','g','Macros',0],['sat','Saturated fat','g','Macros',0],['mono','Monounsaturated fat','g','Macros',0],['poly','Polyunsaturated fat','g','Macros',0],['chol','Cholesterol','mg','Macros',0],['la','Omega-6 linoleic acid','g','Macros',1],['ala','Omega-3 ALA','g','Macros',1],['n3','Omega-3 EPA + DHA','mg','Macros',0],
 ['a','Vitamin A','µg','Vitamins',0],['b1','B1 thiamin','mg','Vitamins',2],['b2','B2 riboflavin','mg','Vitamins',2],['b3','B3 niacin','mg','Vitamins',1],['b5','B5 pantothenic acid','mg','Vitamins',1],['b6','B6','mg','Vitamins',2],['fol','B9 folate','µg','Vitamins',0],['b12','B12','µg','Vitamins',1],['choline','Choline','mg','Vitamins',0],['c','Vitamin C','mg','Vitamins',0],['d','Vitamin D','µg','Vitamins',1],['e','Vitamin E','mg','Vitamins',1],['k','Vitamin K','µg','Vitamins',0],
 ['ca','Calcium','mg','Minerals',0],['fe','Iron','mg','Minerals',1],['mg','Magnesium','mg','Minerals',0],['p','Phosphorus','mg','Minerals',0],['kal','Potassium','mg','Minerals',0],['na','Sodium','mg','Minerals',0],['zn','Zinc','mg','Minerals',1],['cu','Copper','mg','Minerals',2],['mn','Manganese','mg','Minerals',1],['se','Selenium','µg','Minerals',0]];
 const ND=Object.fromEntries(NU.map(n=>[n[0],n])),MEALS=['Breakfast','Lunch','Dinner','Snacks'];
 // age from the date of birth, so it is always current; older profiles only have a typed age
 function ageOf(p){if(!p.born)return p.age;const[y,m,d]=p.born.split('-').map(Number),n=new Date(),a=n.getFullYear()-y;return n.getMonth()+1<m||(n.getMonth()+1===m&&n.getDate()<d)?a-1:a}
 // EFSA adult reference values; only for healthy adults, not pregnancy or breastfeeding
-function targets(p){const m=p.sex==='m',k=p.kcal,mj=k*.004184;return{kcal:k,prot:p.prot,carb:p.carb,fat:p.fat,fib:25,ala:k*.005/9,n3:250,
+function targets(p){const m=p.sex==='m',k=p.kcal,mj=k*.004184;return{kcal:k,prot:p.prot,carb:p.carb,fat:p.fat,fib:25,ala:k*.005/9,la:k*.04/9,n3:250,
 a:m?750:650,b1:.1*mj,b2:1.6,b3:1.6*mj,b5:5,b6:m?1.7:1.6,fol:330,b12:4,choline:400,c:m?110:95,d:15,e:m?13:11,k:70,
 ca:ageOf(p)<25?1000:950,fe:m||ageOf(p)>50?11:16,mg:m?350:300,p:550,kal:3500,zn:m?11.7:9.3,cu:m?1.6:1.3,mn:3,se:70}}
 const limits=p=>({sat:p.kcal*.1/9,na:2000}); // stay-under values
@@ -64,17 +64,20 @@ function lookUI(){const l=getLook(),cu=l.c[0]==='#',ch=(k,o)=>`<div class="chips
 look();
 
 // ---------- maths
+// a supplement is a record f_s_ID whose values are for one dose; one dose is logged as 100, meal 4
+const isSup=id=>id.startsWith('s_');
 const val=(v,k)=>k==='n3'?(v[IX.epa]==null||v[IX.dha]==null?null:(v[IX.epa]+v[IX.dha])*1000):v[IX[k]];
-function total(items){const s={},kn={};let e=0;const ks=[...NU.map(n=>n[0]),'ret'];ks.forEach(k=>s[k]=kn[k]=0);
- for(const i of items){const f=food(i.f);if(!f)continue;const kc=(f[3][0]||0)*i.g/100;e+=kc;for(const k of ks){const x=val(f[3],k);if(x!=null){s[k]+=x*i.g/100;kn[k]+=kc}}}
+function total(items){const s={},kn={};let e=0;const ks=[...NU.map(n=>n[0]),'ret'];ks.forEach(k=>s[k]=kn[k]=0);s.supMg=s.supFol=0;
+ for(const i of items){const f=food(i.f);if(!f)continue;const kc=(f[3][0]||0)*i.g/100;e+=kc;if(isSup(i.f)){s.supMg+=(val(f[3],'mg')||0)*i.g/100;s.supFol+=(val(f[3],'fol')||0)*i.g/170}for(const k of ks){const x=val(f[3],k);if(x!=null){s[k]+=x*i.g/100;kn[k]+=kc}}}
  const cov={};ks.forEach(k=>cov[k]=e?kn[k]/e:1);return{s,cov,e}}
 function counts(d){const r=day(d);if(!r.items.length)return false;if(r.cnt!=null)return r.cnt;return d<today()&&total(r.items).e>=prof().kcal*.5}
 function average(n){const ds=[];for(let i=n-1;i>=0;i--){const d=shift(today(),-i);if(counts(d))ds.push(total(day(d).items))}
  if(!ds.length)return null;const s={},cov={};for(const k in ds[0].s){s[k]=ds.reduce((a,x)=>a+x.s[k],0)/ds.length;cov[k]=ds.reduce((a,x)=>a+x.cov[k],0)/ds.length}return{s,cov,n:ds.length}}
 function review(n){const a=average(n);if(!a)return null;const T=targets(prof()),L=limits(prof()),r={n:a.n,a,low:[],ok:[],high:[],unk:[]};
  for(const[k]of NU){const x=a.s[k],o={k,x,t:T[k]??L[k],pct:x/(T[k]??L[k])*100};
-  if(k==='sug')continue;
+  if(!(T[k]||L[k]))continue; // shown in the diary, but there is no reference value
   if(L[k]){if(a.cov[k]<.75&&o.pct<100)r.unk.push(o);else(o.pct>105?r.high:r.ok).push(o);continue}
+  const sp=k==='mg'&&a.s.supMg>250?250:k==='fol'&&a.s.supFol>1000?1000:0;if(sp){r.high.push({...o,ul:sp,sup:1});continue}
   const u=k==='a'?a.s.ret:x;if(UL[k]&&u>UL[k]){r.high.push({...o,ul:UL[k]});continue}
   if(['kcal','carb','fat'].includes(k)&&o.pct>115){r.high.push(o);continue}
   if(o.pct>=90)r.ok.push(o);else(a.cov[k]<.75?r.unk:r.low).push(o)}
@@ -88,6 +91,8 @@ function putRecipe(id,n,d){const w=dish(d);put('f_'+id,{n,po:[['1 portion',+(w/d
 // a corrected food also corrects the recipes that use it
 function refresh(id){for(const k in S)if(k.startsWith('f_c')&&S[k].rec&&!S[k].del&&S[k].rec.it.some(x=>x[0]===id))putRecipe(k.slice(2),S[k].n,S[k].rec)}
 const facts=(v,g)=>`<div class="fact n">${[['kcal','kcal'],['prot','protein'],['carb','carbs'],['fat','fat']].map(([k,l],i)=>`<div><b>${v[i]==null?'–':fmt(v[i]*g/100)+(i?' g':'')}</b><span>${l}</span></div>`).join('')}</div>`;
+
+function upgrade(){for(const k in S)if(k.startsWith('f_c')&&S[k].rec&&!S[k].del&&S[k].v[IX.la]==null&&S[k].rec.it.every(x=>food(x[0]))&&recipeVals(S[k].rec.it,dish(S[k].rec))[IX.la]!=null)putRecipe(k.slice(2),S[k].n,S[k].rec)}
 
 // ---------- pieces
 const dayName=d=>d===today()?'Today':d===shift(today(),-1)?'Yesterday':new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -111,8 +116,15 @@ function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein
  <main class="w">${MEALS.map((n,i)=>{const it=d.items.filter(x=>x.m===i),e=total(it).e;return`<section><div class="hd"><h2>${n}</h2><span><span class="n dim">${it.length?fmt(e)+' kcal':''}</span>${btn('add','Add','txt',`data-m="${i}"`)}</span></div>
  ${it.map(x=>{const f=food(x.f);return`<button type="button" class="row" data-a="edit" data-i="${esc(x.i)}"><span>${esc(f?f[1]:x.n)}<small class="n">${fmt(x.g,1)} g</small></span><span class="n">${f?fmt((f[3][0]||0)*x.g/100):'–'}</span></button>`}).join('')}
  <div class="acts sm">${it.length?btn('recipe','Save as recipe','txt',`data-m="${i}"`):day(shift(date,-1)).items.some(x=>x.m===i)?btn('copy','Copy from the day before','txt',`data-m="${i}"`):''}</div></section>`}).join('')}
+ ${supUI(d)}
  ${d.items.length?`<section><div class="row"><span>Use this day in averages<small>${d.cnt==null&&date===today()?'Turn on once everything is logged. Otherwise it counts from tomorrow.':'Turn off if you did not log everything.'}</small></span>${btn('cnt',counts(date)?'Yes':'No',counts(date)?'pri':'',`aria-pressed="${counts(date)}" style="${counts(date)?'':'background:var(--soft)'}"`)}</div></section>`:''}
  <div class="cols">${['Macros','Vitamins','Minerals'].map(g=>{const T=targets(p),ns=NU.filter(n=>n[3]===g),aim=ns.filter(n=>T[n[0]]),en=aim.filter(n=>t.s[n[0]]/T[n[0]]>=.9).length;return`<details class="grp" data-g="${g}" ${opened[g]?'open':''}><summary><h2>${g}</h2><span class="dim sm n">${en} of ${aim.length} reached</span></summary>${ns.map(n=>nrow(n[0],t.s[n[0]],t.cov[n[0]])).join('')}</details>`}).join('')}</div></main>`}
+
+// ---------- supplements: made once, then ticked off each day
+const supText=v=>[...NU.filter(n=>n[3]!=='Macros').map(n=>[n,n[0]==='fol'?v[IX.fol]/1.7:v[IX[n[0]]]]),[ND.n3,val(v,'n3')]].filter(x=>x[1]>0).map(([n,x])=>`${n[1].replace(/^(B\d+) \w.*/,'$1')} ${fmt(x,n[4]||(x<10?1:0))} ${n[2]}`);
+function supUI(d){const n={};for(const x of d.items)if(isSup(x.f))n[x.f]=(n[x.f]||0)+x.g/100;
+ const ids=Object.keys(S).filter(k=>k.startsWith('f_s_')&&(!S[k].del||n[k.slice(2)])).map(k=>k.slice(2)).sort((a,b)=>S['f_'+a].n.localeCompare(S['f_'+b].n,'sk'));
+ return`<section><div class="hd"><h2>Supplements</h2>${btn('supNew','New','txt')}</div>${ids.map(id=>{const f=food(id),t=supText(f[3]),c=n[id]||0;return`<div class="sup"><button type="button" class="hn" data-a="supEdit" data-f="${esc(id)}">${esc(f[1])}<small>${esc(f[2][0][0]+(t.length?' · '+t.slice(0,3).join(', ')+(t.length>3?` + ${t.length-3} more`:''):''))}</small></button>${c?`<span class="cnt">${btn('supSub','−','',`data-f="${esc(id)}" aria-label="One dose less"`)}<strong class="n">${fmt(c)}×</strong>${btn('supAdd','+','',`data-f="${esc(id)}" aria-label="One dose more"`)}</span>`:btn('supAdd','Take','',`data-f="${esc(id)}" style="background:var(--soft);font-weight:600"`)}</div>`}).join('')||'<p class="dim sm" style="padding:10px 0">Vitamin D, magnesium, omega-3… Add yours from the label once, then tap Take on the days you take it.</p>'}</section>`}
 
 // ---------- report
 function report(){const r=review(range),T=range;
@@ -124,7 +136,7 @@ function report(){const r=review(range),T=range;
  ${!r?`<section><h2>No full days yet</h2><p class="dim">Log everything you eat in a day. A past day counts by itself once it has at least half of your calories; for today, turn on “Use this day in averages” in the diary.</p></section>`:`
  ${r.n<3?`<p class="dim">Early estimate. After 3 or more full days it becomes reliable.</p>`:''}
  ${n?`<section><h2>Low</h2>${r.low.map(o=>line(gap(o))).join('')}</section>`:''}
- ${r.high.length?`<section><h2>Too much</h2>${r.high.map(o=>line({...o,c:'var(--bhi)',txt:o.ul?`Above the safe upper level of ${fmt(o.ul)} ${ND[o.k][2]} a day`:0})).join('')}</section>`:''}
+ ${r.high.length?`<section><h2>Too much</h2>${r.high.map(o=>line({...o,c:'var(--bhi)',txt:o.ul?`Above the safe upper level of ${fmt(o.ul)} ${ND[o.k][2]} a day${o.sup?' from supplements':''}`:0})).join('')}</section>`:''}
  ${r.unk.length?`<section><h2>Not enough data</h2><p class="dim sm">Many of your foods have no value for these, so the real intake is higher than shown.</p>${r.unk.map(o=>line({...o,c:'var(--dim)'})).join('')}</section>`:''}
  <section><h2>Enough</h2>${r.ok.map(o=>line({...o,c:Math.round(o.pct)>100?'var(--bhi)':'var(--bok)'})).join('')||'<p class="dim">None yet.</p>'}</section>
  <p class="dim sm" style="padding-top:20px">An estimate from food, not a diagnosis. A blood test shows a real deficiency. Vitamin D also comes from sunlight. Iodine and biotin are not tracked: the food data has no values for them.</p>`}</main>`}
@@ -148,7 +160,7 @@ function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inp
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
  ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
- <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
+ <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Cholesterol and mono- and polyunsaturated fat have no target. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
 
 // ---------- barcode scanner: camera -> code -> own foods, then Open Food Facts
 let cam=null,zx=null;
@@ -172,7 +184,7 @@ async function startCam(){stopCam();const c=cam={st:null,last:'',tm:0};say('Star
     if(t&&okCode(t)){if(c.last===t){lookup(t);return}c.last=t}}catch{}}
   c.tm=setTimeout(tick,120)};tick()}
 // Open Food Facts gives every value in grams per 100 g
-const OFF={prot:['proteins',1],carb:['carbohydrates',1],fat:['fat',1],fib:['fiber',1],sug:['sugars',1],sat:['saturated-fat',1],mono:['monounsaturated-fat',1],poly:['polyunsaturated-fat',1],ala:['alpha-linolenic-acid',1],epa:['eicosapentaenoic-acid',1],dha:['docosahexaenoic-acid',1],a:['vitamin-a',1e6],b1:['vitamin-b1',1e3],b2:['vitamin-b2',1e3],b3:['vitamin-pp',1e3],b5:['pantothenic-acid',1e3],b6:['vitamin-b6',1e3],fol:['vitamin-b9',1e6],b12:['vitamin-b12',1e6],c:['vitamin-c',1e3],d:['vitamin-d',1e6],e:['vitamin-e',1e3],k:['vitamin-k',1e6],ca:['calcium',1e3],fe:['iron',1e3],mg:['magnesium',1e3],p:['phosphorus',1e3],kal:['potassium',1e3],na:['sodium',1e3],zn:['zinc',1e3],cu:['copper',1e3],mn:['manganese',1e3],se:['selenium',1e6]};
+const OFF={prot:['proteins',1],carb:['carbohydrates',1],fat:['fat',1],fib:['fiber',1],sug:['sugars',1],sat:['saturated-fat',1],mono:['monounsaturated-fat',1],poly:['polyunsaturated-fat',1],ala:['alpha-linolenic-acid',1],epa:['eicosapentaenoic-acid',1],dha:['docosahexaenoic-acid',1],la:['linoleic-acid',1],chol:['cholesterol',1e3],a:['vitamin-a',1e6],b1:['vitamin-b1',1e3],b2:['vitamin-b2',1e3],b3:['vitamin-pp',1e3],b5:['pantothenic-acid',1e3],b6:['vitamin-b6',1e3],fol:['vitamin-b9',1e6],b12:['vitamin-b12',1e6],c:['vitamin-c',1e3],d:['vitamin-d',1e6],e:['vitamin-e',1e3],k:['vitamin-k',1e6],ca:['calcium',1e3],fe:['iron',1e3],mg:['magnesium',1e3],p:['phosphorus',1e3],kal:['potassium',1e3],na:['sodium',1e3],zn:['zinc',1e3],cu:['copper',1e3],mn:['manganese',1e3],se:['selenium',1e6]};
 function fromOFF(p){const n=p.nutriments||{},g=k=>{const x=n[k+'_100g'];if(x==null||x==='')return null;const v=Number(x);return isFinite(v)&&v>=0?v:null};
  const v=K.map(k=>{if(k==='kcal'){const kj=g('energy-kj')??g('energy');return g('energy-kcal')??(kj==null?null:Math.round(kj/4.184))}const o=OFF[k];if(!o)return null;let x=g(o[0]);if(k==='na'&&x==null&&g('salt')!=null)x=g('salt')/2.5;return x==null?null:+(x*o[1]).toPrecision(4)});
  const nm=[p.product_name_sk,p.product_name_cs,p.product_name,p.product_name_en].find(x=>typeof x==='string'&&x.trim())||'',br=String(p.brands||'').split(',')[0].trim(),q=Number(p.serving_quantity);
@@ -284,11 +296,18 @@ const OV={
   <section><h2>Portions and weight</h2><div class="f"><label>Number of portions<input id="rp" inputmode="decimal" autocomplete="off" value="${d.srv??''}"></label><label>Finished dish, g<input id="rw" inputmode="decimal" autocomplete="off" placeholder="not weighed" value="${d.w??''}"></label></div><p class="dim sm" style="padding-top:6px">Weigh the finished dish without the pot: water boils off or soaks in, and this makes the values by weight exact. If you leave it empty, the ingredients are added up.</p><div id="rsum">${recSum(d)}</div></section>
   <section><h2>Method</h2>${d.st.map((x,i)=>`<div class="st"><b>${i+1}</b><textarea id="rt${i}" rows="2" aria-label="Step ${i+1}">${esc(x)}</textarea><span>${btn('stX','×','',`data-i="${i}" aria-label="Remove step ${i+1}" style="width:44px"`)}${i?btn('stU','↑','',`data-i="${i}" aria-label="Move step ${i+1} up" style="width:44px"`):''}</span></div>`).join('')}${btn('stA','Add step','txt','style="margin-left:-12px"')}</section>
   <p id="rerr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('saveR','Save recipe','pri','style="width:100%"')}${ov.f?btn('delF','Delete recipe','','style="width:100%;color:var(--low)"'):''}</div>`},
+ sup(){const f=ov.f?food(ov.f):null,v=f?f[3]:[];ov.title=f?'Edit supplement':'New supplement';const x=(k,l,m=1)=>`<label>${l}<input id="v-${k}" inputmode="decimal" autocomplete="off" value="${v[IX[k]]>0?+(v[IX[k]]*m).toPrecision(4):''}"></label>`;
+  return head()+`</div></div><div class="w"><div class="f"><label class="full">Name<input id="fn" autocomplete="off" value="${esc(f?f[1]:'')}"></label><label class="full">One dose<input id="sd" autocomplete="off" value="${esc(f?f[2][0][0]:'1 tablet')}"></label></div>
+  <section><h2>What one dose contains</h2><p class="dim sm">Copy it from the label and leave the rest empty. If the label is for 2 capsules, write “2 capsules” as the dose.</p>
+  <div class="f"><label>Vitamin D<input id="v-d" inputmode="decimal" autocomplete="off" value="${v[IX.d]>0?v[IX.d]:''}"></label><label>Vitamin D unit<select id="du"><option value="1">µg</option><option value="40">IU (m.j.)</option></select></label>
+  ${x('mg','Magnesium, mg')}${x('epa','Omega-3 EPA, mg',1000)}${x('dha','Omega-3 DHA, mg',1000)}${x('fol','Folic acid, µg',1/1.7)}${NU.filter(n=>n[3]!=='Macros'&&!['d','mg','fol'].includes(n[0])).map(n=>x(n[0],n[1]+', '+n[2])).join('')}</div></section>
+  <p class="dim sm" style="padding-top:14px">Use the amount of the mineral itself: “magnesium 100 mg”, not “magnesium citrate 1,000 mg”. If you take medicines, ask a pharmacist before starting a supplement.</p>
+  <p id="ferr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('supSave','Save','pri','style="width:100%"')}${f?btn('delF','Delete supplement','','style="width:100%;color:var(--low)"'):''}</div>`},
  form(){const f=ov.f?food(ov.f):null;ov.title=f?'Edit food':ov.pre?'Check the product':'Create food';const v=f?f[3]:ov.pre?.v||[];
   const inp=(k,l)=>{let x=v[IX[k]];if(k==='na'&&x!=null)x=x*2.5/1000;return`<label>${l}<input id="v-${k}" inputmode="decimal" autocomplete="off" value="${x==null?'':+(+x).toPrecision(4)}"></label>`};
   return head()+`</div></div><div class="w">${ov.note?`<p style="background:var(--soft);border-radius:12px;padding:12px;margin-top:14px">${esc(ov.note)}</p>`:''}<div class="f"><label class="full">Name<input id="fn" autocomplete="off" value="${esc(f?f[1]:ov.pre?.n||'')}"></label><label class="full">One portion, g<input id="fp" inputmode="decimal" autocomplete="off" value="${f?.[2]?.[0]?.[1]??ov.pre?.g??100}"></label>
   </div><section><h2>Per 100 g, from the label</h2><p class="dim sm">Leave a field empty if the label does not say. Empty means unknown, not zero.</p><div class="f">${inp('kcal','Energy, kcal')}${inp('prot','Protein, g')}${inp('carb','Carbs, g')}${inp('sug','of which sugars, g')}${inp('fat','Fat, g')}${inp('sat','of which saturated, g')}${inp('fib','Fibre, g')}${inp('na','Salt, g')}</div></section>
-  <details ${ov.more?'open':''}><summary>Vitamins and minerals</summary><div class="f">${NU.filter(n=>n[3]!=='Macros'&&n[0]!=='na').map(n=>inp(n[0],n[1]+', '+n[2])).join('')}</div></details>
+  <details ${ov.more?'open':''}><summary>More fats, vitamins and minerals</summary><div class="f">${[['mono','Monounsaturated fat, g'],['poly','Polyunsaturated fat, g'],['la','Omega-6 linoleic acid, g'],['ala','Omega-3 ALA, g'],['chol','Cholesterol, mg']].map(a=>inp(...a)).join('')}${NU.filter(n=>n[3]!=='Macros'&&n[0]!=='na').map(n=>inp(n[0],n[1]+', '+n[2])).join('')}</div></details>
   ${ov.bc||f?.[4]?.bc?`<p class="dim sm n" style="padding-top:12px">Barcode ${esc(ov.bc||f[4].bc)}</p>`:''}<p id="ferr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('saveF','Save','pri','style="width:100%"')}${f?btn('delF','Delete food','','style="width:100%;color:var(--low)"'):''}</div>`},
  imp(){ov.title='Restore from backup';return head()+`</div></div><div class="w"><p style="padding:14px 0">Paste a backup here. Newer entries win, nothing else is deleted.</p><textarea id="ij" rows="8" aria-label="Backup text"></textarea><p id="ierr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('impGo','Restore','pri','style="width:100%"')}</div>`},
  exp(){ov.title='Copy backup';return head()+`</div></div><div class="w"><p style="padding:14px 0">Select all and copy, then keep it in Notes.</p><textarea id="ej" rows="12" readonly aria-label="Backup text">${esc(JSON.stringify(S))}</textarea></div>`}
@@ -306,7 +325,7 @@ function preview(f,g){if(!g||!prof())return'';const T=targets(prof()),v=f[3],a=k
 function find(src,s,max){const t=norm(s).split(/\s+/).filter(Boolean),o=[];for(const f of src){const n=f.z??=norm(f[1]);if(!t.every(x=>n.includes(x)))continue;o.push([(n.startsWith(t[0])?0:n.split(/[^a-z0-9]+/).some(w=>w.startsWith(t[0]))?1:2)*1000+n.length-(favs().includes(f[0])?500:0),f])}return o.sort((a,b)=>a[0]-b[0]).slice(0,max).map(x=>x[1])}
 const frow=f=>`<button type="button" class="row" data-a="pick" data-f="${esc(f[0])}"><span>${favs().includes(f[0])?'★ ':''}${esc(f[1])}<small class="n">${fmt(f[3][0])} kcal · P ${fmt(f[3][1],1)} · C ${fmt(f[3][2],1)} · F ${fmt(f[3][3],1)} per 100 g</small></span></button>`;
 function list(s){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].del&&k!=='f_'+ov.rc?.f).map(k=>food(k.slice(2)));let h='';
- if(!s.trim()){const seen=new Set(favs());for(let i=0;i<21&&seen.size<30;i++)for(const x of day(shift(today(),-i)).items)seen.add(x.f);const r=[...seen].map(food).filter(f=>f&&!f[4]?.del&&f[0]!==(ov.rc?.f||0));h=r.length?`<section><h3 class="dim">Starred and recent</h3>${r.map(frow).join('')}</section>`:`<section><h3 class="dim">Everyday foods</h3>${core.slice().sort((a,b)=>/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(b[1])-/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(a[1])).slice(0,10).map(frow).join('')}</section>`}
+ if(!s.trim()){const seen=new Set(favs());for(let i=0;i<21&&seen.size<30;i++)for(const x of day(shift(today(),-i)).items)if(!isSup(x.f))seen.add(x.f);const r=[...seen].map(food).filter(f=>f&&!f[4]?.del&&f[0]!==(ov.rc?.f||0));h=r.length?`<section><h3 class="dim">Starred and recent</h3>${r.map(frow).join('')}</section>`:`<section><h3 class="dim">Everyday foods</h3>${core.slice().sort((a,b)=>/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(b[1])-/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(a[1])).slice(0,10).map(frow).join('')}</section>`}
  else{const r=find([...own,...core],s,40);h=r.map(frow).join('')||`<p style="padding:16px 0">“${esc(s)}” is not in the Slovak list. Create it from the label, or search the USDA list in English.</p>`;
   h+=big?`<section><h3 class="dim">USDA, in English</h3>${find(big,s,40).map(frow).join('')||'<p class="dim">No match. Try an English word.</p>'}</section>`:''}
  h+=`<div class="acts" style="padding-top:12px">${big?'':btn('usda','Search USDA in English','txt','id="ub"')}${ov.vp?'':btn('new','Create food','txt')}</div>`;$('res').innerHTML=h}
@@ -315,10 +334,16 @@ const guess=()=>{const h=new Date().getHours();return h<10?0:h<15?1:h>=18&&h<22?
 const setDay=(d,items,x={})=>put('d_'+d,{...day(d),items,...x});
 function keepFood(id){const f=byId[id];if(id[0]==='u'&&f&&!S['f_'+id])put('f_'+id,{n:f[1],po:f[2],v:f[3]})}
 async function loadBig(){const b=$('ub');if(b)b.textContent='Loading…';try{const r=await fetch('usda.json');if(!r.ok)throw 0;const a=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;a.push(value);n+=value.length;if($('ub'))$('ub').textContent='Loading… '+(n/1e6).toFixed(1)+' MB'}
- big=JSON.parse(await new Blob(a).text());big.forEach(f=>byId[f[0]]=f)}catch{toast('The USDA list did not load. Try again.')}if($('s'))list($('s').value)}
+ big=JSON.parse(await new Blob(a).text());big.forEach(f=>{byId[f[0]]=f;const k='f_'+f[0];if(S[k]&&S[k].v.length<K.length)put(k,{...S[k],v:f[3]})});upgrade()}catch{toast('The USDA list did not load. Try again.')}if($('s'))list($('s').value)}
 
 // ---------- actions
 const A={
+ supNew(){open({type:'sup'})},supEdit(b){open({type:'sup',f:b.dataset.f})},
+ supAdd(b){const f=b.dataset.f,it=day(date).items,x=it.find(x=>x.f===f);setDay(date,x?it.map(y=>y===x?{...y,g:Math.min(2000,y.g+100)}:y):[...it,{i:uid(),f,n:food(f)[1],g:100,m:4}]);draw()},
+ supSub(b){const f=b.dataset.f,it=day(date).items;setDay(date,it.flatMap(y=>y.f!==f?[y]:y.g>100?[{...y,g:y.g-100}]:[]));draw()},
+ supSave(){const n=$('fn').value.trim(),err=m=>$('ferr').textContent=m;if(!n)return err('Enter a name.');const v=K.map(()=>0);let any=false;
+  for(const e of document.querySelectorAll('#ov [id^="v-"]')){if(!e.value.trim())continue;const x=num(e.value),k=e.id.slice(2);if(x==null)return err('“'+e.value+'” is not a number.');if(x)any=true;v[IX[k]]=k==='d'?+(x/$('du').value).toPrecision(5):k==='fol'?+(x*1.7).toPrecision(5):k==='epa'||k==='dha'?x/1000:x}
+  if(!any)return err('Enter at least one vitamin or mineral.');v[IX.ret]=v[IX.a];const id=ov.f||'s_'+uid();put('f_'+id,{n,po:[[$('sd').value.trim()||'1 dose',100]],v});if(view!=='diary')view='diary';close();toast(n+' saved')},
  voice(){if(!prof()){view='profile';draw();toast('Set your targets first.');return}if(view!=='diary')date=today();open({type:'voice',text:'',ed:{},date0:date,m:ov?.type==='search'?ov.m:guess(),back:ov?.type==='search'?{type:'search',m:ov.m}:null});if($('micb'))startMic()},
  mic(){mic?(()=>{const m=mic;$('vm').textContent='…';try{m.r.stop()}catch{stopMic()}})():startMic()},vClr(){stopMic();ov.text='';ov.ed={};$('vt').value='';grow1();reheard()},
  vPick(b){stopMic();const i=+b.dataset.i;open({type:'search',vp:ov,vi:i,back:ov});$('s').focus()},
@@ -360,7 +385,7 @@ const A={
   {for(const e of document.querySelectorAll('#ov [id^="v-"]'))if(e.value.trim()&&num(e.value)==null)return err('“'+e.value+'” is not a number.');
    v=K.map((k,i)=>{const e=$('v-'+k);if(!e)return ov.f?food(ov.f)[3][i]:ov.pre?.v[i]??null;const x=num(e.value);return k==='na'&&x!=null?+(x*400).toFixed(1):x});if(v[0]==null)return err('Enter the energy in kcal.');if(v[0]>902)return err('Energy per 100 g cannot be over 900 kcal. Did you enter kJ?');if((v[1]||0)+(v[2]||0)+(v[3]||0)>101)return err('Protein, carbs and fat add up to more than 100 g per 100 g.')}
   const id=ov.f||'c_'+uid(),bk=ov.back,m=ov.m;const bc=ov.bc||S['f_'+id]?.bc;put('f_'+id,{n,po,v,...(bc?{bc}:{})});refresh(id);if(ov.rc){addIng(ov.rc,id);return}if(bk)open({type:'amount',f:id,m,back:bk});else{close();toast(n+' saved')}},
- delF(){const k='f_'+ov.f,old=S[k];put(k,{...old,del:1});close();toast('Deleted from your foods',()=>{put(k,{...old});draw()})},
+ delF(){const k='f_'+ov.f,old=S[k];put(k,{...old,del:1});close();toast('Deleted',()=>{put(k,{...old});draw()})},
  usda:loadBig,
  calc(){const p={sex:$('sex').value,born:$('born').value||S.p?.born,age:S.p?.age,hgt:num($('hgt').value),wgt:num($('wgt').value),act:+$('act').value,goal:+$('goal').value},e=m=>$('perr').textContent=m;
   if(!p.sex)return e('Choose a sex, it changes the vitamin and calorie targets.');const age=ageOf(p);if(!(age>=0&&age<=110))return e('Choose your date of birth.');if(p.born)delete p.age;else delete p.born;if(age<18)return e('These reference values are for adults aged 18 or over.');if(!(p.hgt>=120&&p.hgt<=230))return e('Enter your height in cm.');if(!(p.wgt>=35&&p.wgt<=300))return e('Enter your weight in kg.');
@@ -385,7 +410,7 @@ let shown=today();document.addEventListener('visibilitychange',()=>{if(ov?.type=
 // keep place and typed text across an update of the page
 const inputs=()=>[...document.querySelectorAll('input,select,textarea')].filter(e=>e.id&&!e.readOnly&&e.type!=='color').map(e=>[e.id,e.value]);
 window.claude?.hot?.snapshot?.(()=>({view,date,range,ov,v:inputs()}));
-async function start(h={}){try{const r=await fetch('foods.json');if(!r.ok)throw 0;core=await r.json();core.forEach(f=>byId[f[0]]=f)}catch{$('app').querySelector('p').textContent='The food list did not load. Close the app and open it again.';return}
+async function start(h={}){try{const r=await fetch('foods.json');if(!r.ok)throw 0;core=await r.json();core.forEach(f=>byId[f[0]]=f);upgrade()}catch{$('app').querySelector('p').textContent='The food list did not load. Close the app and open it again.';return}
  if(h.view){view=h.view;date=h.date;range=h.range}draw();if(h.ov){try{open(h.ov)}catch{close()}}for(const[i,v]of h.v||[]){const e=$(i);if(e)e.value=v}if(h.ov?.type==='search')list($('s').value);if(ov?.type==='amount')upd();if(window.claude?.use)connect()}
 if(window.claude?.hot?.ready)window.claude.hot.ready(d=>start(d||{}));else start(window.claude?.hot?.data||{});
 }
