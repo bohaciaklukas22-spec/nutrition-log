@@ -173,7 +173,7 @@ function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inp
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
  ${lookUI()}<section id="bak"><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
- <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Cholesterol and mono- and polyunsaturated fat have no target. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
+ <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Cholesterol and mono- and polyunsaturated fat have no target. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned and searched products: contains data from <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" style="color:var(--txt)">Open Database License</a>. A search sends only the words you typed.</p>':''}</section></main>`}
 
 // ---------- barcode scanner: camera -> code -> own foods, then Open Food Facts
 let cam=null,zx=null;
@@ -202,6 +202,19 @@ function fromOFF(p){const n=p.nutriments||{},g=k=>{const x=n[k+'_100g'];if(x==nu
  const v=K.map(k=>{if(k==='kcal'){const kj=g('energy-kj')??g('energy');return g('energy-kcal')??(kj==null?null:Math.round(kj/4.184))}const o=OFF[k];if(!o)return null;let x=g(o[0]);if(k==='na'&&x==null&&g('salt')!=null)x=g('salt')/2.5;return x==null?null:+(x*o[1]).toPrecision(4)});
  const nm=[p.product_name_sk,p.product_name_cs,p.product_name,p.product_name_en].find(x=>typeof x==='string'&&x.trim())||'',br=String(p.brands||'').split(',')[0].trim(),q=Number(p.serving_quantity);
  return{n:(nm.trim()+(br&&!norm(nm).includes(norm(br))?' ('+br+')':'')).slice(0,120).trim(),g:q>0&&q<=2000?q:100,v}}
+// search by name, only on a tap: Open Food Facts allows 10 searches a minute and none while typing
+let ofs=null;const FLD='code,product_name,product_name_sk,product_name_cs,product_name_en,brands,quantity,serving_quantity,nutriments';
+async function offFind(q,all){const get=async u=>{const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);try{const r=await fetch(u,{signal:ab.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(tm)}};
+ const plain=q.replace(/["\\():*?~^\[\]{}\/+!&|<>]/g,' ').replace(/\s+/g,' ').trim();let a;
+ try{const j=await get('https://search.openfoodfacts.org/search?langs=sk,cs,en&page_size=40&fields='+FLD+'&q='+encodeURIComponent(plain+(all?'':' countries_tags:"en:slovakia"')));if(!Array.isArray(j.hits))throw 0;a=j.hits}
+ catch{const j=await get('https://world.openfoodfacts.org/cgi/search.pl?action=process&search_simple=1&json=1&app_name=NutritionLog&page_size=40&fields='+FLD+(all?'':'&tagtype_0=countries&tag_contains_0=contains&tag_0=slovakia')+'&search_terms='+encodeURIComponent(plain));if(!Array.isArray(j.products))throw 0;a=j.products}
+ const seen=new Set;return a.map(p=>({c:String(p.code||''),q:typeof p.quantity==='string'?p.quantity.slice(0,30):'',...fromOFF(p)})).filter(x=>x.n&&/^\d{8,14}$/.test(x.c)&&!seen.has(x.c)&&seen.add(x.c)).sort((x,y)=>(x.v[0]==null)-(y.v[0]==null))}
+async function offRun(q,all){const me=ofs={q,all,st:'load',r:[]};list(q);try{me.r=await offFind(q,all);me.st='ok'}catch{me.st='err'}if(ofs===me&&ov?.type==='search'&&$('s')?.value.trim()===q)list(q)}
+function offUI(s){const q=s.trim();if(!SCAN||ov.vp||q.length<3)return'';const go=(l,all)=>btn('offGo',l,'txt',`data-all="${all?1:''}"`);if(ofs?.q!==q)return`<div class="acts" style="padding-top:12px">${go('Search Slovak products online')}</div>`;
+ const h=`<section><h3 class="dim">${ofs.all?'Products from all countries':'Slovak products'}, Open Food Facts</h3>`;
+ if(ofs.st==='load')return h+'<p role="status" style="padding:10px 0">Searching…</p></section>';
+ if(ofs.st==='err')return h+`<p role="alert" style="padding:10px 0">No answer from Open Food Facts. Check the internet, or wait a minute and try again.</p><div class="acts">${go('Try again',ofs.all)}</div></section>`;
+ return h+(ofs.r.map((x,i)=>`<button type="button" class="row" data-a="offPick" data-i="${i}"><span>${esc(x.n)}<small class="n">${x.v[0]==null?'No nutrition values, fill in from the label':`${fmt(x.v[0])} kcal · P ${fmt(x.v[1],1)} · C ${fmt(x.v[2],1)} · F ${fmt(x.v[3],1)} per 100 g`}${x.q?' · '+esc(x.q):''}</small></span></button>`).join('')||'<p style="padding:10px 0">No product found.</p>')+(ofs.all?'':`<div class="acts">${go('Search all countries',1)}</div>`)+'</section>'}
 async function lookup(c){stopCam();const o=ov,rc=o.rc,back=o.back,m=o.m,own=byCode(c);
  if(own){rc?addIng(rc,own):open({type:'amount',f:own,m:m??guess(),back});return}
  say('Looking up '+c+'…');const form=(pre,note)=>open({type:'form',bc:c,pre,note,m:m??guess(),rc,back:rc||back});
@@ -341,7 +354,7 @@ function list(s){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].d
  if(!s.trim()){const seen=new Set(favs());for(let i=0;i<21&&seen.size<30;i++)for(const x of day(shift(today(),-i)).items)if(!isSup(x.f))seen.add(x.f);const r=[...seen].map(food).filter(f=>f&&!f[4]?.del&&f[0]!==(ov.rc?.f||0));h=r.length?`<section><h3 class="dim">Starred and recent</h3>${r.map(frow).join('')}</section>`:`<section><h3 class="dim">Everyday foods</h3>${core.slice().sort((a,b)=>/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(b[1])-/^(Vajce varené|Ovsené|Kuracie prsia, peč|Ryža biela, var|Banán|Tvaroh|Mlieko polo|Chlieb pš|Rožok|Losos chovaný, peč)/.test(a[1])).slice(0,10).map(frow).join('')}</section>`}
  else{const r=find([...own,...core],s,40);h=r.map(frow).join('')||`<p style="padding:16px 0">“${esc(s)}” is not in the Slovak list. Create it from the label, or search the USDA list in English.</p>`;
   h+=big?`<section><h3 class="dim">USDA, in English</h3>${find(big,s,40).map(frow).join('')||'<p class="dim">No match. Try an English word.</p>'}</section>`:''}
- h+=`<div class="acts" style="padding-top:12px">${big?'':btn('usda','Search USDA in English','txt','id="ub"')}${ov.vp?'':btn('new','Create food','txt')}</div>`;$('res').innerHTML=h}
+ h+=offUI(s);h+=`<div class="acts" style="padding-top:12px">${big?'':btn('usda','Search USDA in English','txt','id="ub"')}${ov.vp?'':btn('new','Create food','txt')}</div>`;$('res').innerHTML=h}
 let tt;function toast(m,undo){clearTimeout(tt);const e=$('toast');e.innerHTML=`<span>${esc(m)}</span>${undo?btn('undo','Undo'):''}`;e.undo=undo;e.hidden=false;tt=setTimeout(()=>e.hidden=true,5000)}
 const guess=()=>{const h=new Date().getHours();return h<10?0:h<15?1:h>=18&&h<22?2:3};
 const setDay=(d,items,x={})=>put('d_'+d,{...day(d),items,...x});
@@ -351,6 +364,9 @@ async function loadBig(){const b=$('ub');if(b)b.textContent='Loading…';try{con
 
 // ---------- actions
 const A={
+ offGo(b){const q=$('s').value.trim();if(ofs?.st==='load'&&ofs.q===q)return;offRun(q,!!b.dataset.all)},
+ offPick(b){const x=ofs.r[b.dataset.i],own=byCode(x.c),rc=ov.rc,m=ov.m??guess();if(own){rc?addIng(rc,own):open({type:'amount',f:own,m,back:{type:'search',m}});return}
+  open({type:'form',bc:x.c,pre:x,m,rc,back:rc||{type:'search',m},note:x.v.slice(0,4).every(y=>y!=null)?'Found in Open Food Facts. Compare the numbers with the label, then save.':'Found in Open Food Facts, but some values are missing. Fill them in from the label.'})},
  menu(){const d=$('drw');if(d.open)return;d.innerHTML=menuUI();d.showModal();d.focus();d.scrollTop=0},mx(){},
  jump(b){const d=b.dataset;view=d.v;if(d.n)range=+d.n;if(d.v==='diary')date=today();draw();if(d.to&&$(d.to.slice(1)))scrollTo(0,$(d.to.slice(1)).getBoundingClientRect().top+scrollY-50);else scrollTo(0,0)},
  avdel(){put('av',{});$('drw').innerHTML=menuUI();draw()},
