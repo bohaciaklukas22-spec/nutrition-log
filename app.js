@@ -102,6 +102,8 @@ function draw(){if(!prof()&&view!=='foods')view='profile';
  $('app').innerHTML={diary,report,foods,profile}[view]()}
 
 // ---------- diary
+let opened={};try{opened=JSON.parse(localStorage.nutlog_open||'{}')}catch{} // which nutrient groups are unfolded, remembered on this device
+document.addEventListener('toggle',e=>{const g=e.target.dataset?.g;if(g){opened[g]=e.target.open;try{localStorage.nutlog_open=JSON.stringify(opened)}catch{}}},true);
 function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein','var(--m1,#ff94b8)'],['carb','Carbs','var(--m2,#ffd05c)'],['fat','Fat','var(--m3,#bfe07f)']],left=p.kcal-t.s.kcal,r=date===today()?review(7):null;
  return`<div class="band"><div class="w"><div class="dn">${btn('prev','‹','ar','aria-label="Previous day"')}${btn('now',dayName(date))}${btn('next','›','ar',`aria-label="Next day" ${date>=today()?'disabled style="opacity:.3"':''}`)}</div>
  <div class="sum"><div><div class="big n">${fmt(t.s.kcal)}</div><p class="sm n">of ${fmt(p.kcal)} kcal<br>${fmt(Math.abs(left))} ${left<0?'over':'left'}</p></div><div class="mac n">${m.map(([k,l,c])=>`<div><span>${fmt(t.s[k])} / ${fmt(p[k])} g</span>${l}${bar(t.s[k]/p[k]*100,c)}</div>`).join('')}</div></div></div></div>
@@ -110,7 +112,7 @@ function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein
  ${it.map(x=>{const f=food(x.f);return`<button type="button" class="row" data-a="edit" data-i="${esc(x.i)}"><span>${esc(f?f[1]:x.n)}<small class="n">${fmt(x.g,1)} g</small></span><span class="n">${f?fmt((f[3][0]||0)*x.g/100):'–'}</span></button>`}).join('')}
  <div class="acts sm">${it.length?btn('recipe','Save as recipe','txt',`data-m="${i}"`):day(shift(date,-1)).items.some(x=>x.m===i)?btn('copy','Copy from the day before','txt',`data-m="${i}"`):''}</div></section>`}).join('')}
  ${d.items.length?`<section><div class="row"><span>Use this day in averages<small>${d.cnt==null&&date===today()?'Turn on once everything is logged. Otherwise it counts from tomorrow.':'Turn off if you did not log everything.'}</small></span>${btn('cnt',counts(date)?'Yes':'No',counts(date)?'pri':'',`aria-pressed="${counts(date)}" style="${counts(date)?'':'background:var(--soft)'}"`)}</div></section>`:''}
- <div class="cols">${['Macros','Vitamins','Minerals'].map(g=>`<div><section><h2>${g}</h2>${NU.filter(n=>n[3]===g).map(n=>nrow(n[0],t.s[n[0]],t.cov[n[0]])).join('')}</section></div>`).join('')}</div></main>`}
+ <div class="cols">${['Macros','Vitamins','Minerals'].map(g=>{const T=targets(p),ns=NU.filter(n=>n[3]===g),aim=ns.filter(n=>T[n[0]]),en=aim.filter(n=>t.s[n[0]]/T[n[0]]>=.9).length;return`<details class="grp" data-g="${g}" ${opened[g]?'open':''}><summary><h2>${g}</h2><span class="dim sm n">${en} of ${aim.length} reached</span></summary>${ns.map(n=>nrow(n[0],t.s[n[0]],t.cov[n[0]])).join('')}</details>`}).join('')}</div></main>`}
 
 // ---------- report
 function report(){const r=review(range),T=range;
