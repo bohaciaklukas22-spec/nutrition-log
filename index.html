@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Nutrition log</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';connect-src 'self' https://world.openfoodfacts.org;media-src 'self' blob: mediastream:;img-src 'self' data:;style-src 'self' 'unsafe-inline';object-src 'none';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';connect-src 'self' https://world.openfoodfacts.org;media-src 'self' blob: mediastream:;img-src 'self' data: blob:;style-src 'self' 'unsafe-inline';object-src 'none';base-uri 'none';form-action 'none'">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#13203b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nutrition"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon2-180.png"><link rel="icon" href="icon2-192.png">
 <style>
@@ -62,7 +62,16 @@ nav .plus{width:64px;height:64px;margin:-26px auto 0;border-radius:32px;backgrou
 #toast button{color:inherit;font-weight:700;text-decoration:underline}
 details summary{min-height:44px;display:flex;align-items:center;color:var(--txt);font-weight:600;cursor:pointer}
 .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:10px}.sw button,.sw label{display:grid;justify-items:center;gap:6px;padding:10px 2px;font-size:14px;border-radius:12px;position:relative;cursor:pointer}.sw i{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--x) 50%,var(--y) 50%);border:1px solid var(--line)}.sw [aria-pressed=true]{background:var(--soft);font-weight:600;box-shadow:inset 0 0 0 2px var(--ink)}.sw input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}.sw label:focus-within{outline:3px solid var(--txt)}
-.cols{padding-top:22px}/* pill buttons in the style of the bottom bar */
+.cols{padding-top:22px}/* header with the photo, and the side panel it opens; same as in the Gym log app */
+.top1{display:flex;align-items:center;gap:12px}.band .top1 h1{flex:1;padding:0;font-size:26px;line-height:1.15}.top1+p{padding-top:8px}.avb{width:44px;padding:0;border-radius:50%;flex:none}
+.av{display:block;width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;background:light-dark(#d7d1ca,#2c3b5c)}.av img,.av svg{width:100%;height:100%;object-fit:cover;display:block}.av.lg{width:84px;height:84px}
+.dn .mid{display:flex;align-items:center;flex:1;justify-content:center}.dn .sp{width:44px;flex:none}
+#drw{position:fixed;margin:0;inset:0 auto 0 0;width:min(84%,340px);height:100%;max-height:none;background:var(--bg);color:var(--ink);border:solid color-mix(in srgb,var(--acc) 82%,var(--bg));border-width:0 1.5px 0 0;border-radius:0 28px 28px 0;padding:calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;outline:0}
+#drw[open]{display:flex;flex-direction:column;gap:12px}#drw>*{flex:none}#drw::backdrop{background:#000a}.ios #drw{padding-top:calc(40px + env(safe-area-inset-top))}
+#drw h2{font-size:19px;padding:6px 6px 0}.mh{display:flex;align-items:center;gap:12px}.mh .dim{flex:1}.mh button{align-self:flex-start;width:44px;padding:0;border-radius:50%;background:var(--soft);font-size:24px;line-height:1}
+.phb{position:relative;display:grid;place-items:center;min-height:46px;border-radius:23px;background:var(--soft);font-weight:600;cursor:pointer}.phb input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.phb:focus-within{outline:3px solid var(--txt)}
+.ml{background:var(--soft);border:1.5px solid color-mix(in srgb,var(--acc) 82%,var(--bg));border-radius:20px;overflow:hidden}.ml button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 16px;border-radius:0;border-bottom:1px solid var(--line);text-align:left}.ml button:last-child{border:0}.ml span{flex:1}.ml b{display:block;font-weight:600}.ml small{display:block;color:var(--dim);font-size:14px}.ml button::after{content:"";width:9px;height:9px;margin-right:4px;border:solid var(--dim);border-width:2px 2px 0 0;transform:rotate(45deg)}
+/* pill buttons in the style of the bottom bar */
 .grp{margin-bottom:12px;background:var(--soft);border:1.5px solid color-mix(in srgb,var(--acc) 82%,var(--bg));border-radius:30px;overflow:hidden}.grp summary{list-style:none;gap:10px;min-height:58px;padding:0 20px;color:var(--ink);border-radius:28px}.grp .nu{padding-left:20px;padding-right:20px}.grp .bar{background:var(--bg)}.grp summary::-webkit-details-marker{display:none}.grp summary h2{flex:1}.grp summary::after{content:"";width:9px;height:9px;margin:0 6px 4px 4px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}.grp[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}.grp[open]{padding-bottom:16px}
 @media(min-width:700px){.cols{columns:2;column-gap:32px}.cols>*{break-inside:avoid}}
 .ing{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.ing small,.st small{display:block;color:var(--dim);font-size:14px}.ing input{text-align:right}.ing button,.st button{padding:0;font-size:22px;color:var(--dim)}
@@ -74,6 +83,6 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--txt)
 .how{padding:0;margin:0;list-style:none}.how li{display:grid;grid-template-columns:32px minmax(0,1fr);padding:10px 0;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}.how b{color:var(--txt);font-size:18px}
 </style>
 <div id="app"><div class="band"><div class="w"><h1>Nutrition log</h1><p>Loading foods…</p></div></div></div>
-<div id="ov" hidden></div><div id="toast" role="status" hidden></div>
+<div id="ov" hidden></div><div id="toast" role="status" hidden></div><dialog id="drw" tabindex="-1" aria-label="Menu"></dialog>
 <button type="button" id="vfab" data-a="voice" aria-label="Dictate what you ate"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><nav aria-label="Main"><div id="nav"></div></nav>
 <script src="app.js"></script></body></html>

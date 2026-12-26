@@ -59,7 +59,7 @@ function look(l=getLook()){const[,b,a]=l.c[0]==='#'?[0,l.c,l.c]:LOOKS[l.c]||LOOK
  for(const k in v)st.setProperty(k,v[k]);const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=plain?(l.mode==='dark'?(ln?'#0c1528':D):ln?'#f2ece4':'#ffffff'):ln?'#13203b':band;st.colorScheme=l.mode==='auto'?'':l.mode}
 const setLook=x=>{put('look',{...getLook(),...x,r:1});look();const y=scrollY;draw();scrollTo(0,y)};
 function lookUI(){const l=getLook(),cu=l.c[0]==='#',ch=(k,o)=>`<div class="chips">${o.map(([v,t])=>btn('look',t,'',`data-k="${k}" data-x="${v}" aria-pressed="${l[k]===v}"`)).join('')}</div>`;
- return`<section><h2>Appearance</h2><div class="sw">${Object.entries(LOOKS).map(([k,[n,b,a]])=>btn('look',`<i style="--x:${b};--y:${a}"></i>${n}`,'',`data-k="c" data-x="${k}" aria-pressed="${l.c===k}"`)).join('')}<label aria-pressed="${cu}"><i style="${cu?`background:${l.c}`:'background:conic-gradient(red,#fc0,#0b0,#0cf,#30f,#f0c,red)'}"></i>My colour<input type="color" id="mycol" aria-label="My colour" value="${cu?l.c:'#b01657'}"></label></div>
+ return`<section id="looks"><h2>Appearance</h2><div class="sw">${Object.entries(LOOKS).map(([k,[n,b,a]])=>btn('look',`<i style="--x:${b};--y:${a}"></i>${n}`,'',`data-k="c" data-x="${k}" aria-pressed="${l.c===k}"`)).join('')}<label aria-pressed="${cu}"><i style="${cu?`background:${l.c}`:'background:conic-gradient(red,#fc0,#0b0,#0cf,#30f,#f0c,red)'}"></i>My colour<input type="color" id="mycol" aria-label="My colour" value="${cu?l.c:'#b01657'}"></label></div>
  <h3 style="padding-top:16px">Background</h3>${ch('mode',[['auto','Automatic'],['light','Light'],['dark','Dark']])}<h3>Header</h3>${ch('head',[['solid','In colour'],['plain','Plain']])}</section>`}
 look();
 
@@ -106,11 +106,24 @@ function draw(){if(!prof()&&view!=='foods')view='profile';
  $('nav').innerHTML=[['diary','Diary'],['report','Report'],['add',''],['foods','Foods'],['profile','Profile']].map(([v,l])=>`<button type="button" data-a="${v==='add'?'add':'go'}" data-v="${v}" ${v==='add'?'class="plus" aria-label="Add food"':''} ${v===view?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[v]}</svg>${l}</button>`).join('');
  $('app').innerHTML={diary,report,foods,profile}[view]()}
 
+// ---------- photo and side panel
+const FACE='<g><path d="M150 14C126 14 119 32 121 50C122 64 128 76 135 83C141 88 146 90 150 90" fill="#f2ece4"/><path d="M150 10C122 9 113 30 119 52L124 54C124 42 128 35 136 32C142 34 146 34 150 33" fill="#4d566a"/><path d="M130 79C130 91 127 98 122 104L150 121L150 90C142 89 135 85 130 79Z" fill="#f2ece4"/><path d="M126 94C119 103 104 109 87 113C104 113 128 115 146 121L123 105Z" fill="#ffb020"/><path d="M100 117C90 112 74 113 64 121C51 131 45 147 46 166C47 175 49 181 52 185C63 178 75 167 82 153C86 140 92 128 100 117Z" fill="#ffb020"/></g>';
+const okPic=x=>typeof x==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
+const avatar=(c='')=>`<span class="av ${c}">${okPic(S.av?.d)?`<img src="${S.av.d}" alt="">`:`<svg viewBox="92 0 116 116" stroke="#8b8f99" stroke-width="1.5" aria-hidden="true">${FACE}<g transform="translate(300 0) scale(-1 1)">${FACE}</g></svg>`}</span>`;
+const avBtn=()=>`<button type="button" class="avb" data-a="menu" aria-label="Open menu">${avatar()}</button>`;
+function menuUI(){const n=Object.keys(S).filter(k=>k.startsWith('d_')&&S[k].items?.length).length,it=(a,l,sub,x='')=>`<button type="button" data-a="${a}" ${x}><span><b>${l}</b><small>${sub}</small></span></button>`;
+ return`<div class="mh">${avatar('lg')}<span class="dim">${n} day${n===1?'':'s'} logged</span>${btn('mx','×','','aria-label="Close menu"')}</div>
+ <label class="phb">${okPic(S.av?.d)?'Change photo':'Add your photo'}<input type="file" id="avf" accept="image/*" aria-label="Choose a profile photo"></label>${okPic(S.av?.d)?btn('avdel','Remove photo','','style="color:var(--low)"'):''}
+ <h2>Food</h2><div class="ml">${it('add','Add food','Search and enter grams')+it('voice','Dictate','Say what you ate')+(SCAN?it('scan','Scan barcode','Packaged food'):'')+it('jump','Recipes','Yours, with the method','data-v="foods"')+it('new','Create food','From the label')}</div>
+ <h2>Results</h2><div class="ml">${it('jump','Last 7 days','What to top up','data-v="report" data-n="7"')+it('jump','Last 30 days','What stays low for longer','data-v="report" data-n="30"')+it('jump','Supplements','Tick off what you took','data-v="diary" data-to="#sups"')+it('jump','Diary','Today and earlier days','data-v="diary"')}</div>
+ <h2>App</h2><div class="ml">${it('jump','Daily targets','Your details, calories and macros','data-v="profile"')+(prof()?it('jump','Appearance','Colour, light or dark','data-v="profile" data-to="#looks"')+it('jump','Backup','Copy or restore your data','data-v="profile" data-to="#bak"'):it('imp','Restore from backup','Bring your data over'))}</div>`}
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const n=256,c=document.createElement('canvas'),m=Math.min(i.naturalWidth,i.naturalHeight);c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#f2ece4';x.fillRect(0,0,n,n);x.drawImage(i,(i.naturalWidth-m)/2,(i.naturalHeight-m)/2,m,m,0,0,n,n);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u})}
+
 // ---------- diary
 let opened={};try{opened=JSON.parse(localStorage.nutlog_open||'{}')}catch{} // which nutrient groups are unfolded, remembered on this device
 document.addEventListener('toggle',e=>{const g=e.target.dataset?.g;if(g){opened[g]=e.target.open;try{localStorage.nutlog_open=JSON.stringify(opened)}catch{}}},true);
 function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein','var(--m1,#ff94b8)'],['carb','Carbs','var(--m2,#ffd05c)'],['fat','Fat','var(--m3,#bfe07f)']],left=p.kcal-t.s.kcal,r=date===today()?review(7):null;
- return`<div class="band"><div class="w"><div class="dn">${btn('prev','‹','ar','aria-label="Previous day"')}${btn('now',dayName(date))}${btn('next','›','ar',`aria-label="Next day" ${date>=today()?'disabled style="opacity:.3"':''}`)}</div>
+ return`<div class="band"><div class="w"><div class="dn">${avBtn()}<div class="mid">${btn('prev','‹','ar','aria-label="Previous day"')}${btn('now',dayName(date))}${btn('next','›','ar',`aria-label="Next day" ${date>=today()?'disabled style="opacity:.3"':''}`)}</div><span class="sp"></span></div>
  <div class="sum"><div><div class="big n">${fmt(t.s.kcal)}</div><p class="sm n">of ${fmt(p.kcal)} kcal<br>${fmt(Math.abs(left))} ${left<0?'over':'left'}</p></div><div class="mac n">${m.map(([k,l,c])=>`<div><span>${fmt(t.s[k])} / ${fmt(p[k])} g</span>${l}${bar(t.s[k]/p[k]*100,c)}</div>`).join('')}</div></div></div></div>
  ${r&&r.low.length?`<button type="button" class="lowb" data-a="go" data-v="report"><div class="w"><strong style="color:var(--txt)">Low lately</strong> <span>${r.low.filter(o=>o.k!=='kcal').slice(0,4).map(o=>ND[o.k][1]+' '+fmt(o.pct)+'%').join(' · ')}</span></div></button>`:''}
  <main class="w">${MEALS.map((n,i)=>{const it=d.items.filter(x=>x.m===i),e=total(it).e;return`<section><div class="hd"><h2>${n}</h2><span><span class="n dim">${it.length?fmt(e)+' kcal':''}</span>${btn('add','Add','txt',`data-m="${i}"`)}</span></div>
@@ -124,14 +137,14 @@ function diary(){const p=prof(),d=day(date),t=total(d.items),m=[['prot','Protein
 const supText=v=>[...NU.filter(n=>n[3]!=='Macros').map(n=>[n,n[0]==='fol'?v[IX.fol]/1.7:v[IX[n[0]]]]),[ND.n3,val(v,'n3')]].filter(x=>x[1]>0).map(([n,x])=>`${n[1].replace(/^(B\d+) \w.*/,'$1')} ${fmt(x,n[4]||(x<10?1:0))} ${n[2]}`);
 function supUI(d){const n={};for(const x of d.items)if(isSup(x.f))n[x.f]=(n[x.f]||0)+x.g/100;
  const ids=Object.keys(S).filter(k=>k.startsWith('f_s_')&&(!S[k].del||n[k.slice(2)])).map(k=>k.slice(2)).sort((a,b)=>S['f_'+a].n.localeCompare(S['f_'+b].n,'sk'));
- return`<section><div class="hd"><h2>Supplements</h2>${btn('supNew','New','txt')}</div>${ids.map(id=>{const f=food(id),t=supText(f[3]),c=n[id]||0;return`<div class="sup"><button type="button" class="hn" data-a="supEdit" data-f="${esc(id)}">${esc(f[1])}<small>${esc(f[2][0][0]+(t.length?' · '+t.slice(0,3).join(', ')+(t.length>3?` + ${t.length-3} more`:''):''))}</small></button>${c?`<span class="cnt">${btn('supSub','−','',`data-f="${esc(id)}" aria-label="One dose less"`)}<strong class="n">${fmt(c)}×</strong>${btn('supAdd','+','',`data-f="${esc(id)}" aria-label="One dose more"`)}</span>`:btn('supAdd','Take','',`data-f="${esc(id)}" style="background:var(--soft);font-weight:600"`)}</div>`}).join('')||'<p class="dim sm" style="padding:10px 0">Vitamin D, magnesium, omega-3… Add yours from the label once, then tap Take on the days you take it.</p>'}</section>`}
+ return`<section id="sups"><div class="hd"><h2>Supplements</h2>${btn('supNew','New','txt')}</div>${ids.map(id=>{const f=food(id),t=supText(f[3]),c=n[id]||0;return`<div class="sup"><button type="button" class="hn" data-a="supEdit" data-f="${esc(id)}">${esc(f[1])}<small>${esc(f[2][0][0]+(t.length?' · '+t.slice(0,3).join(', ')+(t.length>3?` + ${t.length-3} more`:''):''))}</small></button>${c?`<span class="cnt">${btn('supSub','−','',`data-f="${esc(id)}" aria-label="One dose less"`)}<strong class="n">${fmt(c)}×</strong>${btn('supAdd','+','',`data-f="${esc(id)}" aria-label="One dose more"`)}</span>`:btn('supAdd','Take','',`data-f="${esc(id)}" style="background:var(--soft);font-weight:600"`)}</div>`}).join('')||'<p class="dim sm" style="padding:10px 0">Vitamin D, magnesium, omega-3… Add yours from the label once, then tap Take on the days you take it.</p>'}</section>`}
 
 // ---------- report
 function report(){const r=review(range),T=range;
  const line=o=>{const n=ND[o.k],L=limits(prof())[o.k];return`<button type="button" class="nu" data-a="nut" data-k="${o.k}"><span class="n"><strong>${fmt(o.pct)}%</strong></span><b>${n[1]}</b>${bar(o.pct,o.c)}<small class="dim sm n">${o.txt||`${nf(o.k,o.x)} of ${L?'max ':''}${nf(o.k,o.t)} ${n[2]} a day`}</small></button>`};
  const gap=o=>({...o,c:o.pct<60?'var(--blo)':'var(--bov)',txt:`Add about ${nf(o.k,o.t-o.x)} ${ND[o.k][2]} a day · now ${nf(o.k,o.x)} of ${nf(o.k,o.t)}`});
  const n=r?r.low.length:0;
- return`<div class="band"><div class="w"><h1>${!r?'What to top up':n?`${n} nutrient${n>1?'s':''} to top up`:'Nothing to top up'}</h1><p>${r?`Average of ${r.n} logged day${r.n>1?'s':''} in the last ${T}`:'Your averages appear here after the first full day.'}</p></div></div>
+ return`<div class="band"><div class="w"><div class="top1">${avBtn()}<h1>${!r?'What to top up':n?`${n} nutrient${n>1?'s':''} to top up`:'Nothing to top up'}</h1></div><p>${r?`Average of ${r.n} logged day${r.n>1?'s':''} in the last ${T}`:'Your averages appear here after the first full day.'}</p></div></div>
  <main class="w"><div class="chips">${[7,30].map(x=>btn('range',x+' days','',`data-n="${x}" aria-pressed="${x===range}"`)).join('')}</div>
  ${!r?`<section><h2>No full days yet</h2><p class="dim">Log everything you eat in a day. A past day counts by itself once it has at least half of your calories; for today, turn on “Use this day in averages” in the diary.</p></section>`:`
  ${r.n<3?`<p class="dim">Early estimate. After 3 or more full days it becomes reliable.</p>`:''}
@@ -144,7 +157,7 @@ function report(){const r=review(range),T=range;
 // ---------- foods + profile
 function foods(){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].del).map(k=>food(k.slice(2))),rc=own.filter(f=>f[4].rec).sort((a,b)=>a[1].localeCompare(b[1],'sk')),fv=favs().map(food).filter(Boolean);
  const li=a=>a.map(f=>`<button type="button" class="row" data-a="${f[4]?.rec?'recv':f[4]&&f[0][0]==='c'?'own':'pick'}" data-f="${esc(f[0])}"><span>${esc(f[1])}<small class="n">${f[4]?.rec?fmt(f[3][0]*f[2][0][1]/100)+' kcal in a portion of '+fmt(f[2][0][1])+' g':fmt(f[3][0])+' kcal per 100 g'}</small></span></button>`).join('');
- return`<div class="band"><div class="w"><h1>Foods</h1><p>${core.length} everyday foods in Slovak, plus the full USDA list in English</p></div></div><main class="w">
+ return`<div class="band"><div class="w"><div class="top1">${avBtn()}<h1>Foods</h1></div><p>${core.length} everyday foods in Slovak, plus the full USDA list in English</p></div></div><main class="w">
  <div class="acts" style="margin:14px 0 0">${btn('newR','Create recipe','pri')}${btn('new','Create food','txt')}${SCAN&&prof()?btn('scan','Scan barcode','txt'):''}${btn('add','Search foods','txt')}</div>
  <section><div class="hd"><h2>My recipes</h2></div>${li(rc)||'<p class="dim" style="padding:10px 0">Put together ingredients and the steps. Calories, macros, vitamins and minerals are calculated for you.</p>'}</section>
  <section><div class="hd"><h2>My foods</h2></div>${li(own.filter(f=>!f[4].rec))||'<p class="dim" style="padding:10px 0">Add a packaged food from its label.</p>'}</section>
@@ -152,14 +165,14 @@ function foods(){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].d
 const opt=(v,o)=>o.map(([a,l])=>`<option value="${a}" ${String(v)===String(a)?'selected':''}>${l}</option>`).join('');
 const ageLabel=p=>{const a=ageOf(p);return'Date of birth'+(a>=0&&a<130?` · age ${a}`:'')};
 function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inputmode="decimal" autocomplete="off" value="${v??''}"></label>`;
- return`<div class="band"><div class="w"><h1>${prof()?'Profile':'Set your targets'}</h1><p>${prof()?'Change your details, then recalculate, or type your own targets.':'Fill this in once. You can adjust the result after.'}</p></div></div><main class="w">
+ return`<div class="band"><div class="w"><div class="top1">${avBtn()}<h1>${prof()?'Profile':'Set your targets'}</h1></div><p>${prof()?'Change your details, then recalculate, or type your own targets.':'Fill this in once. You can adjust the result after.'}</p></div></div><main class="w">
  <div class="f"><label>Sex<select id="sex">${opt(p.sex,[['','Choose'],['m','Male'],['f','Female']])}</select></label><label><span id="agel">${ageLabel(p)}</span><input id="born" type="date" min="1900-01-01" max="${today()}" value="${esc(p.born||'')}"></label>${i('hgt','Height, cm',p.hgt)}${i('wgt','Weight, kg',p.wgt)}
  <label class="full">Activity<select id="act">${opt(p.act||1.55,[[1.2,'Mostly sitting, no training'],[1.375,'Light, 1–3 trainings a week'],[1.55,'Moderate, 3–5 trainings a week'],[1.725,'High, 6–7 trainings a week'],[1.9,'Very high, physical job and training']])}</select></label>
  <label class="full">Goal<select id="goal">${opt(p.goal??1,[[.85,'Lose weight slowly'],[1,'Keep weight'],[1.1,'Gain muscle']])}</select></label>
  ${btn('calc',prof()?'Recalculate targets':'Calculate targets','pri full')}</div><p id="perr" role="alert" style="color:var(--low);padding-top:8px"></p>
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
- ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
+ ${lookUI()}<section id="bak"><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
  <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Cholesterol and mono- and polyunsaturated fat have no target. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--txt)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
 
 // ---------- barcode scanner: camera -> code -> own foods, then Open Food Facts
@@ -338,6 +351,9 @@ async function loadBig(){const b=$('ub');if(b)b.textContent='Loading…';try{con
 
 // ---------- actions
 const A={
+ menu(){const d=$('drw');if(d.open)return;d.innerHTML=menuUI();d.showModal();d.focus();d.scrollTop=0},mx(){},
+ jump(b){const d=b.dataset;view=d.v;if(d.n)range=+d.n;if(d.v==='diary')date=today();draw();if(d.to&&$(d.to.slice(1)))scrollTo(0,$(d.to.slice(1)).getBoundingClientRect().top+scrollY-50);else scrollTo(0,0)},
+ avdel(){put('av',{});$('drw').innerHTML=menuUI();draw()},
  supNew(){open({type:'sup'})},supEdit(b){open({type:'sup',f:b.dataset.f})},
  supAdd(b){const f=b.dataset.f,it=day(date).items,x=it.find(x=>x.f===f);setDay(date,x?it.map(y=>y===x?{...y,g:Math.min(2000,y.g+100)}:y):[...it,{i:uid(),f,n:food(f)[1],g:100,m:4}]);draw()},
  supSub(b){const f=b.dataset.f,it=day(date).items;setDay(date,it.flatMap(y=>y.f!==f?[y]:y.g>100?[{...y,g:y.g-100}]:[]));draw()},
@@ -395,22 +411,22 @@ const A={
  saveT(){const o={};for(const k of['kcal','prot','carb','fat']){o[k]=num($('t-'+k).value);if(!o[k]){$('terr').textContent='Enter a number above zero in every field.';return}}
   const mn=S.p.sex==='m'?1500:1200;if(o.kcal<mn||o.kcal>8000){$('terr').textContent=`Use between ${mn} and 8000 kcal. Eating less needs a doctor’s supervision.`;return}put('p',{...S.p,...o});draw();toast('Targets saved')},
  async exp(){try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied. Paste it into Notes.')}catch{open({type:'exp'})}},
- imp(){open({type:'imp'})},impGo(){let d;try{d=JSON.parse($('ij').value)}catch{}const good=d&&typeof d==='object'&&!Array.isArray(d)&&Object.entries(d).every(([k,x])=>/^(p|fav|look|say|d_\d{4}-\d\d-\d\d|f_\w+)$/.test(k)&&x&&typeof x.t==='number'&&(k[0]!=='d'||Array.isArray(x.items))&&(!k.startsWith('f_')||Array.isArray(x.v)&&Array.isArray(x.po)&&(!x.rec||Array.isArray(x.rec.it)&&Array.isArray(x.rec.st)&&x.rec.srv>0)));
+ imp(){open({type:'imp'})},impGo(){let d;try{d=JSON.parse($('ij').value)}catch{}const good=d&&typeof d==='object'&&!Array.isArray(d)&&Object.entries(d).every(([k,x])=>/^(p|fav|look|say|av|d_\d{4}-\d\d-\d\d|f_\w+)$/.test(k)&&x&&typeof x.t==='number'&&(k[0]!=='d'||Array.isArray(x.items))&&(!k.startsWith('f_')||Array.isArray(x.v)&&Array.isArray(x.po)&&(!x.rec||Array.isArray(x.rec.it)&&Array.isArray(x.rec.st)&&x.rec.srv>0)));
   if(!good){$('ierr').textContent='This is not a complete backup. Copy the whole text and try again.';return}for(const k in d)if(!S[k]||d[k].t>S[k].t){S[k]=d[k];push(k)}persist();if(!/^(\w+|#[0-9a-f]{6})$/i.test(getLook().c))delete S.look;look();close();toast('Backup restored')}
 };
 function upd(){$('pre').innerHTML=preview(food(ov.f),num($('g').value))}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b){if(e.target===$('drw')&&e.clientX>$('drw').getBoundingClientRect().right)$('drw').close();return}if(b.disabled)return;if($('drw').open&&b.dataset.a!=='avdel')$('drw').close();A[b.dataset.a]?.(b)});
 document.addEventListener('input',e=>{if(e.target.id==='s')list(e.target.value);if(e.target.id==='g')upd();if(ov?.type==='voice'){const i=e.target.id;if(i==='vt'){ov.text=e.target.value;grow1();reheard()}else if(i.startsWith('vg')){const x=ov.items[i.slice(2)];x.g=num(e.target.value);x.e=false;ov.ed[x.k]={...ov.ed[x.k],g:x.g??0}}}
  if(ov?.type==='rec'){const d=ov.dr,i=e.target.id,k=i.slice(2),v=e.target.value;if(i==='rn')d.n=v;else if(i==='rp')d.srv=num(v);else if(i==='rw')d.w=num(v)||null;else if(i.startsWith('ig')){d.it[k][1]=num(v);$('ik'+k).textContent=fmt((food(d.it[k][0])?.[3][0]||0)*(num(v)||0)/100)+' kcal'}else if(i.startsWith('rt')){d.st[k]=v;grow()}if(!i.startsWith('rt'))$('rsum').innerHTML=recSum(d)}
  if(e.target.id==='rg'){const o=!!$('rf').querySelector('details')?.open;$('rf').innerHTML=recNut(food(ov.f),num(e.target.value));if(o)$('rf').querySelector('details')?.setAttribute('open','')}if(e.target.id==='rs')$('ri').innerHTML=recIng(food(ov.f)[4].rec,num(e.target.value));
  if(e.target.id==='mycol')look({...getLook(),c:e.target.value})});
-document.addEventListener('change',e=>{if(e.target.id==='born')$('agel').textContent=ageLabel({born:e.target.value});if(e.target.id==='mycol')setLook({c:e.target.value})});
+document.addEventListener('change',async e=>{if(e.target.id==='avf'){const f=e.target.files[0];if(f)try{put('av',{d:await shrink(f)});if($('drw').open)$('drw').innerHTML=menuUI();draw()}catch{$('drw').close();toast('This picture could not be opened.')}return}if(e.target.id==='born')$('agel').textContent=ageLabel({born:e.target.value});if(e.target.id==='mycol')setLook({c:e.target.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov)A.close()});
 // swipe left or right between the screens of the bottom bar; switches at once, without motion
 const TABS=['diary','report','foods','profile'];let sw=null;
-document.addEventListener('touchstart',e=>{const t=e.touches[0];sw=e.touches.length===1&&!ov&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+document.addEventListener('touchstart',e=>{const t=e.touches[0];sw=e.touches.length===1&&!ov&&t.clientX>24&&t.clientX<innerWidth-24&&!(e.target===document.activeElement&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName))?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
 document.addEventListener('touchcancel',()=>sw=null);
-document.addEventListener('touchend',e=>{const a=sw;sw=null;if(!a||ov||!prof())return;const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-a.at>800)return;
+document.addEventListener('touchend',e=>{const a=sw;sw=null;if(!a||ov)return;const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-a.at>800)return;if($('drw').open){if(dx<0)$('drw').close();return}if(!prof())return;
  const v=TABS[TABS.indexOf(view)+(dx<0?1:-1)];if(v){document.activeElement?.blur?.();view=v;draw();scrollTo(0,0)}},{passive:true});
 let shown=today();document.addEventListener('visibilitychange',()=>{if(ov?.type==='scan'){if(document.hidden)stopCam();else if(!cam&&$('sfail').hidden)startCam()}if(!document.hidden&&today()!==shown){if(date===shown)date=today();shown=today();if(!ov)draw()}});
 // keep place and typed text across an update of the page
@@ -424,7 +440,7 @@ if(window.claude?.hot?.ready)window.claude.hot.ready(d=>start(d||{}));else start
 // Updates: look for a new version at every opening and switch to it once nobody is typing or has a screen open.
 if('serviceWorker'in navigator){
   let had=!!navigator.serviceWorker.controller,ready=false,reg=null;
-  const busy=()=>!document.getElementById('ov').hidden||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
+  const busy=()=>!document.getElementById('ov').hidden||document.getElementById('drw').open||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
   const swap=()=>{if(ready&&!busy()){ready=false;location.reload()}};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}ready=true;swap()});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r;r.update().catch(()=>{})}).catch(()=>{});
