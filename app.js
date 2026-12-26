@@ -6,10 +6,12 @@ const NU=[['kcal','Energy','kcal','Macros',0],['prot','Protein','g','Macros',0],
 ['a','Vitamin A','µg','Vitamins',0],['b1','B1 thiamin','mg','Vitamins',2],['b2','B2 riboflavin','mg','Vitamins',2],['b3','B3 niacin','mg','Vitamins',1],['b5','B5 pantothenic acid','mg','Vitamins',1],['b6','B6','mg','Vitamins',2],['fol','B9 folate','µg','Vitamins',0],['b12','B12','µg','Vitamins',1],['choline','Choline','mg','Vitamins',0],['c','Vitamin C','mg','Vitamins',0],['d','Vitamin D','µg','Vitamins',1],['e','Vitamin E','mg','Vitamins',1],['k','Vitamin K','µg','Vitamins',0],
 ['ca','Calcium','mg','Minerals',0],['fe','Iron','mg','Minerals',1],['mg','Magnesium','mg','Minerals',0],['p','Phosphorus','mg','Minerals',0],['kal','Potassium','mg','Minerals',0],['na','Sodium','mg','Minerals',0],['zn','Zinc','mg','Minerals',1],['cu','Copper','mg','Minerals',2],['mn','Manganese','mg','Minerals',1],['se','Selenium','µg','Minerals',0]];
 const ND=Object.fromEntries(NU.map(n=>[n[0],n])),MEALS=['Breakfast','Lunch','Dinner','Snacks'];
+// age from the date of birth, so it is always current; older profiles only have a typed age
+function ageOf(p){if(!p.born)return p.age;const[y,m,d]=p.born.split('-').map(Number),n=new Date(),a=n.getFullYear()-y;return n.getMonth()+1<m||(n.getMonth()+1===m&&n.getDate()<d)?a-1:a}
 // EFSA adult reference values; only for healthy adults, not pregnancy or breastfeeding
 function targets(p){const m=p.sex==='m',k=p.kcal,mj=k*.004184;return{kcal:k,prot:p.prot,carb:p.carb,fat:p.fat,fib:25,ala:k*.005/9,n3:250,
 a:m?750:650,b1:.1*mj,b2:1.6,b3:1.6*mj,b5:5,b6:m?1.7:1.6,fol:330,b12:4,choline:400,c:m?110:95,d:15,e:m?13:11,k:70,
-ca:p.age<25?1000:950,fe:m||p.age>50?11:16,mg:m?350:300,p:550,kal:3500,zn:m?11.7:9.3,cu:m?1.6:1.3,mn:3,se:70}}
+ca:ageOf(p)<25?1000:950,fe:m||ageOf(p)>50?11:16,mg:m?350:300,p:550,kal:3500,zn:m?11.7:9.3,cu:m?1.6:1.3,mn:3,se:70}}
 const limits=p=>({sat:p.kcal*.1/9,na:2000}); // stay-under values
 const UL={ret:3000,b6:12,d:100,e:300,ca:2500,zn:25,cu:5,se:255,fe:40};
 
@@ -129,15 +131,16 @@ function foods(){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].d
  <section><div class="hd"><h2>My foods</h2></div>${li(own.filter(f=>!f[4].rec))||'<p class="dim" style="padding:10px 0">Add a packaged food from its label.</p>'}</section>
  <section><div class="hd"><h2>Starred</h2></div>${li(fv)||'<p class="dim" style="padding:10px 0">Star a food when you open it, and it shows first in search.</p>'}</section></main>`}
 const opt=(v,o)=>o.map(([a,l])=>`<option value="${a}" ${String(v)===String(a)?'selected':''}>${l}</option>`).join('');
+const ageLabel=p=>{const a=ageOf(p);return'Date of birth'+(a>=0&&a<130?` · age ${a}`:'')};
 function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inputmode="decimal" autocomplete="off" value="${v??''}"></label>`;
  return`<div class="band"><div class="w"><h1>${prof()?'Profile':'Set your targets'}</h1><p>${prof()?'Change your details, then recalculate, or type your own targets.':'Fill this in once. You can adjust the result after.'}</p></div></div><main class="w">
- <div class="f"><label>Sex<select id="sex">${opt(p.sex,[['','Choose'],['m','Male'],['f','Female']])}</select></label>${i('age','Age',p.age)}${i('hgt','Height, cm',p.hgt)}${i('wgt','Weight, kg',p.wgt)}
+ <div class="f"><label>Sex<select id="sex">${opt(p.sex,[['','Choose'],['m','Male'],['f','Female']])}</select></label><label><span id="agel">${ageLabel(p)}</span><input id="born" type="date" min="1900-01-01" max="${today()}" value="${esc(p.born||'')}"></label>${i('hgt','Height, cm',p.hgt)}${i('wgt','Weight, kg',p.wgt)}
  <label class="full">Activity<select id="act">${opt(p.act||1.55,[[1.2,'Mostly sitting, no training'],[1.375,'Light, 1–3 trainings a week'],[1.55,'Moderate, 3–5 trainings a week'],[1.725,'High, 6–7 trainings a week'],[1.9,'Very high, physical job and training']])}</select></label>
  <label class="full">Goal<select id="goal">${opt(p.goal??1,[[.85,'Lose weight slowly'],[1,'Keep weight'],[1.1,'Gain muscle']])}</select></label>
  ${btn('calc',prof()?'Recalculate targets':'Calculate targets','pri full')}</div><p id="perr" role="alert" style="color:var(--low);padding-top:8px"></p>
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
- ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:''}
+ ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
  <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p></section></main>`}
 
 // ---------- overlays
@@ -235,10 +238,10 @@ const A={
   const id=ov.f||'c_'+uid(),bk=ov.back,m=ov.m;put('f_'+id,{n,po,v});refresh(id);if(ov.rc){addIng(ov.rc,id);return}if(bk)open({type:'amount',f:id,m,back:bk});else{close();toast(n+' saved')}},
  delF(){const k='f_'+ov.f,old=S[k];put(k,{...old,del:1});close();toast('Deleted from your foods',()=>{put(k,{...old});draw()})},
  usda:loadBig,
- calc(){const p={sex:$('sex').value,age:num($('age').value),hgt:num($('hgt').value),wgt:num($('wgt').value),act:+$('act').value,goal:+$('goal').value},e=m=>$('perr').textContent=m;
-  if(!p.sex)return e('Choose a sex, it changes the vitamin and calorie targets.');if(!p.age||p.age>110)return e('Enter your age.');if(p.age<18)return e('These reference values are for adults aged 18 or over.');if(!(p.hgt>=120&&p.hgt<=230))return e('Enter your height in cm.');if(!(p.wgt>=35&&p.wgt<=300))return e('Enter your weight in kg.');
+ calc(){const p={sex:$('sex').value,born:$('born').value||S.p?.born,age:S.p?.age,hgt:num($('hgt').value),wgt:num($('wgt').value),act:+$('act').value,goal:+$('goal').value},e=m=>$('perr').textContent=m;
+  if(!p.sex)return e('Choose a sex, it changes the vitamin and calorie targets.');const age=ageOf(p);if(!(age>=0&&age<=110))return e('Choose your date of birth.');if(p.born)delete p.age;else delete p.born;if(age<18)return e('These reference values are for adults aged 18 or over.');if(!(p.hgt>=120&&p.hgt<=230))return e('Enter your height in cm.');if(!(p.wgt>=35&&p.wgt<=300))return e('Enter your weight in kg.');
   const under=p.wgt/(p.hgt/100)**2<18.5&&p.goal<1;if(under)p.goal=1;
-  const b=10*p.wgt+6.25*p.hgt-5*p.age+(p.sex==='m'?5:-161);p.kcal=Math.max(p.sex==='m'?1500:1200,Math.round(b*p.act*p.goal/10)*10);p.prot=Math.round(Math.min(p.wgt*1.8,p.kcal*.35/4));p.fat=Math.round(p.kcal*.28/9);p.carb=Math.round((p.kcal-p.prot*4-p.fat*9)/4);
+  const b=10*p.wgt+6.25*p.hgt-5*age+(p.sex==='m'?5:-161);p.kcal=Math.max(p.sex==='m'?1500:1200,Math.round(b*p.act*p.goal/10)*10);p.prot=Math.round(Math.min(p.wgt*1.8,p.kcal*.35/4));p.fat=Math.round(p.kcal*.28/9);p.carb=Math.round((p.kcal-p.prot*4-p.fat*9)/4);
   const first=!prof();put('p',p);if(first)view='diary';draw();scrollTo(0,0);toast(under?'Set to keep weight: your weight is already low for your height.':'Targets: '+fmt(p.kcal)+' kcal, '+p.prot+' g protein')},
  saveT(){const o={};for(const k of['kcal','prot','carb','fat']){o[k]=num($('t-'+k).value);if(!o[k]){$('terr').textContent='Enter a number above zero in every field.';return}}
   const mn=S.p.sex==='m'?1500:1200;if(o.kcal<mn||o.kcal>8000){$('terr').textContent=`Use between ${mn} and 8000 kcal. Eating less needs a doctor’s supervision.`;return}put('p',{...S.p,...o});draw();toast('Targets saved')},
@@ -251,7 +254,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('input',e=>{if(e.target.id==='s')list(e.target.value);if(e.target.id==='g')upd();if(ov?.type==='rec'){const d=ov.dr,i=e.target.id,k=i.slice(2),v=e.target.value;if(i==='rn')d.n=v;else if(i==='rp')d.srv=num(v);else if(i==='rw')d.w=num(v)||null;else if(i.startsWith('ig')){d.it[k][1]=num(v);$('ik'+k).textContent=fmt((food(d.it[k][0])?.[3][0]||0)*(num(v)||0)/100)+' kcal'}else if(i.startsWith('rt')){d.st[k]=v;grow()}if(!i.startsWith('rt'))$('rsum').innerHTML=recSum(d)}
  if(e.target.id==='rg'){const o=!!$('rf').querySelector('details')?.open;$('rf').innerHTML=recNut(food(ov.f),num(e.target.value));if(o)$('rf').querySelector('details')?.setAttribute('open','')}if(e.target.id==='rs')$('ri').innerHTML=recIng(food(ov.f)[4].rec,num(e.target.value));
  if(e.target.id==='mycol')look({...getLook(),c:e.target.value})});
-document.addEventListener('change',e=>{if(e.target.id==='mycol')setLook({c:e.target.value})});
+document.addEventListener('change',e=>{if(e.target.id==='born')$('agel').textContent=ageLabel({born:e.target.value});if(e.target.id==='mycol')setLook({c:e.target.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov)A.close()});
 let shown=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==shown){if(date===shown)date=today();shown=today();if(!ov)draw()}});
 // keep place and typed text across an update of the page
