@@ -24,6 +24,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=s=>{s=String(s??'').trim().replace(',','.');if(!s)return null;const v=+s;return isFinite(v)&&v>=0?v:null};
 const fmt=(v,d=0)=>v==null?'–':v.toLocaleString('en-GB',{maximumFractionDigits:d});
 const nf=(k,v)=>fmt(v,ND[k][4]);
+const SCAN=true; // the home-screen build turns this on: inside Claude a page gets no camera and no outside database
 let S={},core=[],big=null,byId={},view='diary',date=today(),ov=null,range=7,sync='Saved in this phone. Copy a backup from time to time.',storeBad=false;
 try{S=JSON.parse(localStorage.nutlog1||'{}')}catch{}
 const persist=()=>{try{localStorage.nutlog1=JSON.stringify(S);storeBad=false}catch{storeBad=true}};
@@ -126,7 +127,7 @@ function report(){const r=review(range),T=range;
 function foods(){const own=Object.keys(S).filter(k=>k.startsWith('f_c')&&!S[k].del).map(k=>food(k.slice(2))),rc=own.filter(f=>f[4].rec).sort((a,b)=>a[1].localeCompare(b[1],'sk')),fv=favs().map(food).filter(Boolean);
  const li=a=>a.map(f=>`<button type="button" class="row" data-a="${f[4]?.rec?'recv':f[4]&&f[0][0]==='c'?'own':'pick'}" data-f="${esc(f[0])}"><span>${esc(f[1])}<small class="n">${f[4]?.rec?fmt(f[3][0]*f[2][0][1]/100)+' kcal in a portion of '+fmt(f[2][0][1])+' g':fmt(f[3][0])+' kcal per 100 g'}</small></span></button>`).join('');
  return`<div class="band"><div class="w"><h1>Foods</h1><p>${core.length} everyday foods in Slovak, plus the full USDA list in English</p></div></div><main class="w">
- <div class="acts" style="margin:14px 0 0">${btn('newR','Create recipe','pri')}${btn('new','Create food','txt')}${btn('add','Search foods','txt')}</div>
+ <div class="acts" style="margin:14px 0 0">${btn('newR','Create recipe','pri')}${btn('new','Create food','txt')}${SCAN&&prof()?btn('scan','Scan barcode','txt'):''}${btn('add','Search foods','txt')}</div>
  <section><div class="hd"><h2>My recipes</h2></div>${li(rc)||'<p class="dim" style="padding:10px 0">Put together ingredients and the steps. Calories, macros, vitamins and minerals are calculated for you.</p>'}</section>
  <section><div class="hd"><h2>My foods</h2></div>${li(own.filter(f=>!f[4].rec))||'<p class="dim" style="padding:10px 0">Add a packaged food from its label.</p>'}</section>
  <section><div class="hd"><h2>Starred</h2></div>${li(fv)||'<p class="dim" style="padding:10px 0">Star a food when you open it, and it shows first in search.</p>'}</section></main>`}
@@ -141,14 +142,54 @@ function profile(){const p=S.p||{},i=(id,l,v)=>`<label>${l}<input id="${id}" inp
  ${prof()?`<section><h2>Daily targets</h2><div class="f">${i('t-kcal','Calories, kcal',p.kcal)}${i('t-prot','Protein, g',p.prot)}${i('t-carb','Carbs, g',p.carb)}${i('t-fat','Fat, g',p.fat)}${btn('saveT','Save my targets','pri full')}</div>
  <p class="dim sm" id="terr" style="padding-top:8px">These macros add up to ${fmt(p.prot*4+p.carb*4+p.fat*9)} kcal.</p></section>
  ${lookUI()}<section><h2>Backup</h2><p class="dim sm">${esc(storeBad?'Storage on this device is full or blocked.':sync)}</p><div class="acts">${btn('exp','Copy backup','txt')}${btn('imp','Restore from backup','txt')}</div></section>`:`<section><h2>Already have data?</h2><div class="acts">${btn('imp','Restore from backup','txt')}</div></section>`}
- <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p></section></main>`}
+ <section class="dim sm"><h2 style="color:var(--ink)">Where the numbers come from</h2><p style="padding-top:6px">Food values: USDA National Nutrient Database SR28. Foods marked ≈ are the closest match or calculated from ingredients. Local products can differ, so use the label for packaged food.</p><p style="padding-top:8px">Vitamin and mineral targets: EFSA reference values for healthy adults, not for pregnancy, breastfeeding or illness. Sodium is a maximum. Saturated fat is limited to 10% of calories. Calories: Mifflin–St Jeor formula. B3 includes an estimate from protein.</p>${SCAN?'<p style="padding-top:8px">Scanned products: © <a href="https://world.openfoodfacts.org" style="color:var(--acc)">Open Food Facts</a> contributors, Open Database License.</p>':''}</section></main>`}
+
+// ---------- barcode scanner: camera -> code -> own foods, then Open Food Facts
+let cam=null,zx=null;
+const pad13=c=>c.padStart(13,'0'),okCode=c=>/^(\d{8}|\d{12,13})$/.test(c)&&[...pad13(c)].reduce((a,x,i)=>a+x*(i%2?3:1),0)%10===0;
+const byCode=c=>{const k=Object.keys(S).find(k=>k.startsWith('f_c')&&!S[k].del&&S[k].bc&&pad13(S[k].bc)===pad13(c));return k&&k.slice(2)};
+function stopCam(){const c=cam;cam=null;if(c){clearTimeout(c.tm);c.st?.getTracks().forEach(t=>t.stop())}}
+const say=m=>{if($('smsg'))$('smsg').textContent=m};
+const loadZx=()=>zx??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='zxing.js';e.onload=ok;e.onerror=no;document.head.append(e)}).then(()=>ZXingWASM.prepareZXingModule({overrides:{locateFile:p=>new URL(p,location.href).href},fireImmediately:true})).catch(e=>{zx=null;throw e});
+async function startCam(){stopCam();const c=cam={st:null,last:'',tm:0};say('Starting the camera…');
+ try{c.st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+ catch(e){if(cam===c){cam=null;say(e?.name==='NotAllowedError'?'The camera is not allowed. Close the app, open it again and allow the camera, or type the number below.':'The camera did not start. Type the number below the barcode instead.')}return}
+ if(cam!==c){c.st.getTracks().forEach(t=>t.stop());return}
+ const v=$('vid'),tr=c.st.getVideoTracks()[0],cp=tr.getCapabilities?.()||{};v.srcObject=c.st;v.play().catch(()=>{});
+ if(cp.zoom?.max>=2)tr.applyConstraints({advanced:[{zoom:Math.max(cp.zoom.min,1.6)}]}).catch(()=>{});
+ if(cp.torch){$('torch').hidden=false}
+ try{await loadZx()}catch{say('The scanner did not load. Type the number below the barcode instead.');return}
+ if(cam!==c)return;say('Hold the barcode in the frame, about 15 cm away.');
+ const cv=document.createElement('canvas'),x=cv.getContext('2d',{willReadFrequently:true});
+ const tick=async()=>{if(cam!==c)return;if(v.videoWidth){const w=v.videoWidth,h=v.videoHeight,k=Math.min(1,1280/w);cv.width=w*k;cv.height=h*k;x.drawImage(v,0,0,cv.width,cv.height);
+   try{const a=await ZXingWASM.readBarcodes(x.getImageData(0,0,cv.width,cv.height),{formats:['EAN13','EAN8','UPCA','UPCE'],tryHarder:true,maxNumberOfSymbols:1});if(cam!==c)return;const t=a[0]?.isValid!==false&&a[0]?.text;
+    if(t&&okCode(t)){if(c.last===t){lookup(t);return}c.last=t}}catch{}}
+  c.tm=setTimeout(tick,120)};tick()}
+// Open Food Facts gives every value in grams per 100 g
+const OFF={prot:['proteins',1],carb:['carbohydrates',1],fat:['fat',1],fib:['fiber',1],sug:['sugars',1],sat:['saturated-fat',1],mono:['monounsaturated-fat',1],poly:['polyunsaturated-fat',1],ala:['alpha-linolenic-acid',1],epa:['eicosapentaenoic-acid',1],dha:['docosahexaenoic-acid',1],a:['vitamin-a',1e6],b1:['vitamin-b1',1e3],b2:['vitamin-b2',1e3],b3:['vitamin-pp',1e3],b5:['pantothenic-acid',1e3],b6:['vitamin-b6',1e3],fol:['vitamin-b9',1e6],b12:['vitamin-b12',1e6],c:['vitamin-c',1e3],d:['vitamin-d',1e6],e:['vitamin-e',1e3],k:['vitamin-k',1e6],ca:['calcium',1e3],fe:['iron',1e3],mg:['magnesium',1e3],p:['phosphorus',1e3],kal:['potassium',1e3],na:['sodium',1e3],zn:['zinc',1e3],cu:['copper',1e3],mn:['manganese',1e3],se:['selenium',1e6]};
+function fromOFF(p){const n=p.nutriments||{},g=k=>{const x=n[k+'_100g'];if(x==null||x==='')return null;const v=Number(x);return isFinite(v)&&v>=0?v:null};
+ const v=K.map(k=>{if(k==='kcal'){const kj=g('energy-kj')??g('energy');return g('energy-kcal')??(kj==null?null:Math.round(kj/4.184))}const o=OFF[k];if(!o)return null;let x=g(o[0]);if(k==='na'&&x==null&&g('salt')!=null)x=g('salt')/2.5;return x==null?null:+(x*o[1]).toPrecision(4)});
+ const nm=[p.product_name_sk,p.product_name_cs,p.product_name,p.product_name_en].find(x=>typeof x==='string'&&x.trim())||'',br=String(p.brands||'').split(',')[0].trim(),q=Number(p.serving_quantity);
+ return{n:(nm.trim()+(br&&!norm(nm).includes(norm(br))?' ('+br+')':'')).slice(0,120).trim(),g:q>0&&q<=2000?q:100,v}}
+async function lookup(c){stopCam();const o=ov,rc=o.rc,back=o.back,m=o.m,own=byCode(c);
+ if(own){rc?addIng(rc,own):open({type:'amount',f:own,m:m??guess(),back});return}
+ say('Looking up '+c+'…');const form=(pre,note)=>open({type:'form',bc:c,pre,note,m:m??guess(),rc,back:rc||back});
+ const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);
+ try{const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+c+'?app_name=NutritionLog&fields=code,product_name,product_name_sk,product_name_cs,product_name_en,brands,serving_quantity,nutriments',{signal:ab.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!r.ok&&r.status!==404)throw 0;const j=await r.json().catch(()=>{if(r.status===404)return{};throw 0});if(ov!==o)return;
+  if(j.product&&j.status!==0){const p=fromOFF(j.product),e=p.v.slice(0,4).every(x=>x!=null);form(p,e?'Found in Open Food Facts. Compare the numbers with the label, then save.':'Found in Open Food Facts, but some values are missing. Fill them in from the label.')}
+  else form(null,'This product is not in Open Food Facts. Fill it in from the label once, next time the scan will find it.')}
+ catch{if(ov!==o)return;say('No answer from the product database. Check the internet and try again, or create the food from the label.');$('sfail').hidden=false;$('sfail').dataset.c=c}
+ finally{clearTimeout(tm)}}
 
 // ---------- overlays
-function open(o){ov=o;$('ov').hidden=false;$('ov').innerHTML=OV[o.type]();$('ov').scrollTop=0;if(o.type==='search')list('');if(o.type==='rec')grow()}
-function close(){ov=null;$('ov').hidden=true;$('ov').innerHTML='';draw()}
+function open(o){stopCam();ov=o;$('ov').hidden=false;$('ov').innerHTML=OV[o.type]();$('ov').scrollTop=0;if(o.type==='search')list('');if(o.type==='rec')grow();if(o.type==='scan')startCam()}
+function close(){stopCam();ov=null;$('ov').hidden=true;$('ov').innerHTML='';draw()}
 const mealChips=()=>`<div class="chips">${MEALS.map((m,i)=>btn('meal',m,'',`data-m="${i}" aria-pressed="${ov.m===i}"`)).join('')}</div>`;
 const OV={
- search(){ov.title=ov.rc?'Add ingredient':'Add food';return head()+(ov.rc?'<div style="height:6px"></div>':mealChips())+`<input id="s" type="search" placeholder="Hľadať potravinu" aria-label="Search food" autocomplete="off"></div></div><div class="w" id="res"></div>`},
+ search(){ov.title=ov.rc?'Add ingredient':'Add food';return head()+(ov.rc?'<div style="height:6px"></div>':mealChips())+`<div class="${SCAN?'srow':''}"><input id="s" type="search" placeholder="Hľadať potravinu" aria-label="Search food" autocomplete="off">${SCAN?btn('scan','Scan'):''}</div></div></div><div class="w" id="res"></div>`},
+ scan(){ov.title='Scan barcode';return head()+`</div></div><div class="w"><div class="cam"><video id="vid" playsinline muted autoplay></video><i></i></div><p id="smsg" role="status" style="padding:12px 0;min-height:60px"></p><div class="acts">${btn('torch','Light','txt','id="torch" hidden')}<span id="sfail" hidden>${btn('again','Try again','txt')}${btn('byhand','Create from label','txt')}</span></div>
+  <div class="f"><label class="full">Number under the barcode<input id="code" inputmode="numeric" autocomplete="off" maxlength="16"></label>${btn('codeGo','Find product','pri full')}</div><p class="dim sm" style="padding-top:14px">Only the barcode number is sent, to Open Food Facts, a free database filled in by volunteers. Vitamins are often missing there.</p></div>`},
  amount(){const f=food(ov.f),P=f[2].length?f[2]:[['100 g',100]];ov.title=f[1];ov.step=P[0][1];const g=ov.g??P[0][1],fv=favs().includes(ov.f);
   return head()+`</div></div><div class="w">${mealChips()}<div class="amt">${btn('dec','−','','aria-label="One portion less"')}<input id="g" inputmode="decimal" aria-label="Grams" autocomplete="off" value="${g}">${btn('inc','+','','aria-label="One portion more"')}</div><p class="dim sm" style="text-align:center;padding-top:4px">grams</p>
   <div class="chips">${[...P,['100 g',100]].filter((x,i,a)=>a.findIndex(y=>y[1]===x[1])===i).map(x=>btn('por',esc(x[0]===x[1]+' g'?x[0]:x[0]+' · '+x[1]+' g'),'',`data-g="${x[1]}"`)).join('')}</div>
@@ -171,12 +212,12 @@ const OV={
   <section><h2>Portions and weight</h2><div class="f"><label>Number of portions<input id="rp" inputmode="decimal" autocomplete="off" value="${d.srv??''}"></label><label>Finished dish, g<input id="rw" inputmode="decimal" autocomplete="off" placeholder="not weighed" value="${d.w??''}"></label></div><p class="dim sm" style="padding-top:6px">Weigh the finished dish without the pot: water boils off or soaks in, and this makes the values by weight exact. If you leave it empty, the ingredients are added up.</p><div id="rsum">${recSum(d)}</div></section>
   <section><h2>Method</h2>${d.st.map((x,i)=>`<div class="st"><b>${i+1}</b><textarea id="rt${i}" rows="2" aria-label="Step ${i+1}">${esc(x)}</textarea><span>${btn('stX','×','',`data-i="${i}" aria-label="Remove step ${i+1}" style="width:44px"`)}${i?btn('stU','↑','',`data-i="${i}" aria-label="Move step ${i+1} up" style="width:44px"`):''}</span></div>`).join('')}${btn('stA','Add step','txt','style="margin-left:-12px"')}</section>
   <p id="rerr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('saveR','Save recipe','pri','style="width:100%"')}${ov.f?btn('delF','Delete recipe','','style="width:100%;color:var(--low)"'):''}</div>`},
- form(){const f=ov.f?food(ov.f):null;ov.title=f?'Edit food':'Create food';const v=f?f[3]:[];
+ form(){const f=ov.f?food(ov.f):null;ov.title=f?'Edit food':ov.pre?'Check the product':'Create food';const v=f?f[3]:ov.pre?.v||[];
   const inp=(k,l)=>{let x=v[IX[k]];if(k==='na'&&x!=null)x=x*2.5/1000;return`<label>${l}<input id="v-${k}" inputmode="decimal" autocomplete="off" value="${x==null?'':+(+x).toPrecision(4)}"></label>`};
-  return head()+`</div></div><div class="w"><div class="f"><label class="full">Name<input id="fn" autocomplete="off" value="${esc(f?f[1]:'')}"></label><label class="full">One portion, g<input id="fp" inputmode="decimal" autocomplete="off" value="${f?.[2]?.[0]?.[1]??100}"></label>
+  return head()+`</div></div><div class="w">${ov.note?`<p style="background:var(--soft);border-radius:12px;padding:12px;margin-top:14px">${esc(ov.note)}</p>`:''}<div class="f"><label class="full">Name<input id="fn" autocomplete="off" value="${esc(f?f[1]:ov.pre?.n||'')}"></label><label class="full">One portion, g<input id="fp" inputmode="decimal" autocomplete="off" value="${f?.[2]?.[0]?.[1]??ov.pre?.g??100}"></label>
   </div><section><h2>Per 100 g, from the label</h2><p class="dim sm">Leave a field empty if the label does not say. Empty means unknown, not zero.</p><div class="f">${inp('kcal','Energy, kcal')}${inp('prot','Protein, g')}${inp('carb','Carbs, g')}${inp('sug','of which sugars, g')}${inp('fat','Fat, g')}${inp('sat','of which saturated, g')}${inp('fib','Fibre, g')}${inp('na','Salt, g')}</div></section>
   <details ${ov.more?'open':''}><summary>Vitamins and minerals</summary><div class="f">${NU.filter(n=>n[3]!=='Macros'&&n[0]!=='na').map(n=>inp(n[0],n[1]+', '+n[2])).join('')}</div></details>
-  <p id="ferr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('saveF','Save','pri','style="width:100%"')}${f?btn('delF','Delete food','','style="width:100%;color:var(--low)"'):''}</div>`},
+  ${ov.bc||f?.[4]?.bc?`<p class="dim sm n" style="padding-top:12px">Barcode ${esc(ov.bc||f[4].bc)}</p>`:''}<p id="ferr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('saveF','Save','pri','style="width:100%"')}${f?btn('delF','Delete food','','style="width:100%;color:var(--low)"'):''}</div>`},
  imp(){ov.title='Restore from backup';return head()+`</div></div><div class="w"><p style="padding:14px 0">Paste a backup here. Newer entries win, nothing else is deleted.</p><textarea id="ij" rows="8" aria-label="Backup text"></textarea><p id="ierr" role="alert" style="color:var(--low);padding:8px 0"></p>${btn('impGo','Restore','pri','style="width:100%"')}</div>`},
  exp(){ov.title='Copy backup';return head()+`</div></div><div class="w"><p style="padding:14px 0">Select all and copy, then keep it in Notes.</p><textarea id="ej" rows="12" readonly aria-label="Backup text">${esc(JSON.stringify(S))}</textarea></div>`}
 };
@@ -206,6 +247,10 @@ async function loadBig(){const b=$('ub');if(b)b.textContent='Loading…';try{con
 
 // ---------- actions
 const A={
+ scan(){open({type:'scan',m:ov?.m??guess(),rc:ov?.rc,back:ov?.rc?{type:'search',rc:ov.rc,back:ov.rc}:ov?.type==='search'?{type:'search',m:ov.m}:null})},
+ codeGo(){const c=$('code').value.replace(/\D/g,'');if(!okCode(c)){say('That number is not complete or has a typo. It has 8, 12 or 13 digits.');return}$('sfail').hidden=true;lookup(c)},
+ again(){const c=$('sfail').dataset.c;$('sfail').hidden=true;lookup(c)},byhand(){const o=ov;open({type:'form',bc:$('sfail').dataset.c,m:o.m,rc:o.rc,back:o.rc||o.back})},
+ torch(b){const t=cam?.st?.getVideoTracks()[0];if(!t)return;const on=b.dataset.on!=='1';t.applyConstraints({advanced:[{torch:on}]}).then(()=>{b.dataset.on=on?'1':'';b.textContent=on?'Light off':'Light'},()=>{})},
  look(b){setLook({[b.dataset.k]:b.dataset.x})},
  go(b){view=b.dataset.v;scrollTo(0,0);draw()},prev(){date=shift(date,-1);draw()},next(){if(date<today())date=shift(date,1);draw()},now(){date=today();draw()},
  range(b){range=+b.dataset.n;draw()},close(){const o=ov;if(o.type==='rec'&&JSON.stringify(o.dr)!==o.was){o.back?open(o.back):close();toast('Changes not saved',()=>open(o));return}o.back?open(o.back):close()},
@@ -234,8 +279,8 @@ const A={
  recipe(b){const m={};for(const x of day(date).items)if(x.m===+b.dataset.m&&food(x.f))m[x.f]=(m[x.f]||0)+x.g;const dr={n:'',it:Object.entries(m),st:[''],w:null,srv:1};open({type:'rec',dr,was:''})},
  saveF(){const n=$('fn').value.trim(),w=num($('fp').value),err=m=>$('ferr').textContent=m;if(!n)return err('Enter a name.');if(!w)return err('Enter the weight in grams.');let v,po=[['1 portion',w]];
   {for(const e of document.querySelectorAll('#ov [id^="v-"]'))if(e.value.trim()&&num(e.value)==null)return err('“'+e.value+'” is not a number.');
-   v=K.map((k,i)=>{const e=$('v-'+k);if(!e)return ov.f?food(ov.f)[3][i]:null;const x=num(e.value);return k==='na'&&x!=null?+(x*400).toFixed(1):x});if(v[0]==null)return err('Enter the energy in kcal.');if(v[0]>902)return err('Energy per 100 g cannot be over 900 kcal. Did you enter kJ?');if((v[1]||0)+(v[2]||0)+(v[3]||0)>101)return err('Protein, carbs and fat add up to more than 100 g per 100 g.')}
-  const id=ov.f||'c_'+uid(),bk=ov.back,m=ov.m;put('f_'+id,{n,po,v});refresh(id);if(ov.rc){addIng(ov.rc,id);return}if(bk)open({type:'amount',f:id,m,back:bk});else{close();toast(n+' saved')}},
+   v=K.map((k,i)=>{const e=$('v-'+k);if(!e)return ov.f?food(ov.f)[3][i]:ov.pre?.v[i]??null;const x=num(e.value);return k==='na'&&x!=null?+(x*400).toFixed(1):x});if(v[0]==null)return err('Enter the energy in kcal.');if(v[0]>902)return err('Energy per 100 g cannot be over 900 kcal. Did you enter kJ?');if((v[1]||0)+(v[2]||0)+(v[3]||0)>101)return err('Protein, carbs and fat add up to more than 100 g per 100 g.')}
+  const id=ov.f||'c_'+uid(),bk=ov.back,m=ov.m;const bc=ov.bc||S['f_'+id]?.bc;put('f_'+id,{n,po,v,...(bc?{bc}:{})});refresh(id);if(ov.rc){addIng(ov.rc,id);return}if(bk)open({type:'amount',f:id,m,back:bk});else{close();toast(n+' saved')}},
  delF(){const k='f_'+ov.f,old=S[k];put(k,{...old,del:1});close();toast('Deleted from your foods',()=>{put(k,{...old});draw()})},
  usda:loadBig,
  calc(){const p={sex:$('sex').value,born:$('born').value||S.p?.born,age:S.p?.age,hgt:num($('hgt').value),wgt:num($('wgt').value),act:+$('act').value,goal:+$('goal').value},e=m=>$('perr').textContent=m;
@@ -256,7 +301,7 @@ document.addEventListener('input',e=>{if(e.target.id==='s')list(e.target.value);
  if(e.target.id==='mycol')look({...getLook(),c:e.target.value})});
 document.addEventListener('change',e=>{if(e.target.id==='born')$('agel').textContent=ageLabel({born:e.target.value});if(e.target.id==='mycol')setLook({c:e.target.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov)A.close()});
-let shown=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==shown){if(date===shown)date=today();shown=today();if(!ov)draw()}});
+let shown=today();document.addEventListener('visibilitychange',()=>{if(ov?.type==='scan'){if(document.hidden)stopCam();else if(!cam&&$('sfail').hidden)startCam()}if(!document.hidden&&today()!==shown){if(date===shown)date=today();shown=today();if(!ov)draw()}});
 // keep place and typed text across an update of the page
 const inputs=()=>[...document.querySelectorAll('input,select,textarea')].filter(e=>e.id&&!e.readOnly&&e.type!=='color').map(e=>[e.id,e.value]);
 window.claude?.hot?.snapshot?.(()=>({view,date,range,ov,v:inputs()}));
