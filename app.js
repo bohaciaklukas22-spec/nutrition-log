@@ -406,6 +406,12 @@ document.addEventListener('input',e=>{if(e.target.id==='s')list(e.target.value);
  if(e.target.id==='mycol')look({...getLook(),c:e.target.value})});
 document.addEventListener('change',e=>{if(e.target.id==='born')$('agel').textContent=ageLabel({born:e.target.value});if(e.target.id==='mycol')setLook({c:e.target.value})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov)A.close()});
+// swipe left or right between the screens of the bottom bar; switches at once, without motion
+const TABS=['diary','report','foods','profile'];let sw=null;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];sw=e.touches.length===1&&!ov&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest('input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+document.addEventListener('touchcancel',()=>sw=null);
+document.addEventListener('touchend',e=>{const a=sw;sw=null;if(!a||ov||!prof())return;const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-a.at>800)return;
+ const v=TABS[TABS.indexOf(view)+(dx<0?1:-1)];if(v){document.activeElement?.blur?.();view=v;draw();scrollTo(0,0)}},{passive:true});
 let shown=today();document.addEventListener('visibilitychange',()=>{if(ov?.type==='scan'){if(document.hidden)stopCam();else if(!cam&&$('sfail').hidden)startCam()}if(!document.hidden&&today()!==shown){if(date===shown)date=today();shown=today();if(!ov)draw()}});
 // keep place and typed text across an update of the page
 const inputs=()=>[...document.querySelectorAll('input,select,textarea')].filter(e=>e.id&&!e.readOnly&&e.type!=='color').map(e=>[e.id,e.value]);
